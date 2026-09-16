@@ -589,7 +589,7 @@ if [[ ! -f "$KIT_DIR/kit/cli/main.py" ]]; then
     REPO_URL="https://${GITHUB_TOKEN}@github.com/tamanitomo/tamanitomo.git"
   fi
   if ! git clone "$REPO_URL" "$KIT_DIR"; then
-    echo -e "${RED}Error: Failed to clone companion-kit repository.${RESET}" >&2
+    echo -e "${RED}Error: Failed to clone tamanitomo repository.${RESET}" >&2
     if [[ -z "$GITHUB_TOKEN" ]]; then
       echo -e "${YELLOW}If tamanitomo/tamanitomo is private, pass your GitHub token:${RESET}" >&2
       echo -e "  bash setup-termux.sh --github-token <YOUR_GITHUB_TOKEN> ...${RESET}" >&2
