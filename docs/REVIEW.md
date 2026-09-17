@@ -309,7 +309,7 @@ Not verified:
 - **Consistency across ten captures has still not been measured.** One image was generated from one
   accepted description. It matched. Ten of them, against the same reference, is the acceptance test
   and has not been run.
-- Only one vision model has been used. Free models are flaky by Ash's own evidence; whether a
+- Only one vision model has been used. Free models are flaky by first-hand evidence; whether a
   weaker one holds the JSON discipline this prompt asks for is unknown.
 - The Identity tab's likeness UI has not been driven through a real browser. The routes behind it
   have, through a real uvicorn: uploaded, described, accepted, served back as `image/jpeg`, refused
