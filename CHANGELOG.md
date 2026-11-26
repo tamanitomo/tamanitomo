@@ -1,3 +1,17 @@
+## 3.19.3 — A conversation in the app follows the model plan (2026-11-26)
+
+- **The app's chat follows a new model plan.** Hermes 0.23 keeps a local conversation on the model
+  it started with: `--resume` runs the launch policy frozen at its first message. So after a new
+  plan, the workspace chat, and any client that keeps one conversation going through `/api/chat`,
+  still answered from the old model, or from an exhausted account's fallbacks, while Telegram had
+  moved on. The chat now reads the model a conversation is locked to (Hermes's
+  `gateway.local_policy.v1:<session>` record in state.db, read-only). When that differs from the
+  model config.yaml starts a new conversation on, it continues in a fresh conversation on the
+  plan, and the continuity hook's cross-channel handoff quotes the recent messages into it. The
+  reply says so (`moved`), the chat dock shows it, and the Models page's Apply note mentions it.
+  A store without the record (older Hermes) resumes as before; the compatibility check now
+  watches the key.
+
 ## 3.19.2 — The note he means, not the first one that matches (2026-11-26)
 
 - **Topic callbacks bring back the archived note he means.** Measured on a live archive of 1,210
