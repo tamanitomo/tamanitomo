@@ -1,3 +1,16 @@
+## 3.41.0 — "That jump!": she has seen the last minute when you talk mid-film (2026-11-27)
+
+- **A word mid-film catches her up first.** Notes come every two minutes, so what someone says right after a scene
+  ("I loved it when he jumped off the roof") was often about a stretch with no note yet: the dialogue was there, the
+  picture was not. Now, with sight on, a message from the human while something plays, when the newest note is more
+  than 25 seconds behind the playhead, asks the follower for a note on the stretch so far and waits for it (12
+  seconds at most; about 5 to 7 on a real episode: a shorter stretch gets three to eight glimpses, so its note comes
+  sooner). Her own scheduled turns never wait, and without sight nothing waits (the last lines are in the scene
+  already). An unanswered or late request does nothing.
+- **Her context reads the notes as saved**, so a note written since the scene file was is never missed, and the
+  playhead runs on from when the scene was written while it plays.
+- With sight on, the follower looks every second while something plays, even with no dialogue to follow.
+
 ## 3.40.1 — The film first while you watch (2026-11-27)
 
 - While something plays, the on-screen section (the story so far, the newest notes, the last lines) outlasts most

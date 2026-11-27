@@ -94,9 +94,14 @@ JUST_WATCHED_S = (
 )  # how long after it ends what they watched is still "just now"
 STORIES_KEPT = 40
 STORY_KEEP_DAYS = 45
-PREVIOUSLY_DAYS = (
-    14  # the last episode of the same show, watched together this recently, comes along
-)
+# The last episode of the same show, watched together this recently, comes along.
+PREVIOUSLY_DAYS = 14
+# He talks while it plays: "that jump!" means the last minute, which the two-minute notes may not have reached. A note
+# on the stretch so far is asked for (by her reply, with sight on and the newest note this stale) and waited on.
+NOTE_STALE_MS = 25_000
+NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
+NOTE_WAIT_S = 12  # the longest her reply waits for it
+NOTE_ASK_FRESH_S = 30
 # A text track titled as only the signs and songs (anime releases often put one first, often as the default) carries
 # no dialogue, like a forced one.
 SIGNS_ONLY = re.compile(
@@ -335,6 +340,10 @@ def frames_dir(c):
 
 def last_watched_path(c):
     return pathlib.Path(c.home) / "state" / "watchalong" / "last.json"
+
+
+def note_request_path(c):
+    return pathlib.Path(c.home) / "state" / "watchalong" / "note-now.json"
 
 
 def story_on(c):
@@ -1101,6 +1110,40 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:120]
 
 
+def story_path(c, server, key):
+    return story_dir(c) / (_safe(f"{server}-{key}") + ".json")
+
+
+def read_story(c, server, key):
+    """A title's notes as saved: {"notes", "so_far", "folded"}, or {} (her context reads them fresh)."""
+    try:
+        data = json.loads(story_path(c, server, key).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    notes = [
+        n for n in data.get("notes") or [] if isinstance(n, dict) and n.get("text")
+    ]
+    return {
+        "notes": notes,
+        "so_far": str(data.get("so_far") or ""),
+        "folded": min(int(data.get("folded") or 0), len(notes)),
+    }
+
+
+def _scene_story(notes, so_far, folded, position_ms, previously=""):
+    """{"so_far", "previously", "notes": [[from, to, text]]} as of the playhead, nothing past it. Watched again from
+    well before what the story so far covers, it is left out."""
+    covered = notes[folded - 1]["to"] if folded else 0
+    shown = [n for n in notes[folded:] if n["to"] <= position_ms + 5000][-NOTES_OPEN:]
+    return {
+        "so_far": so_far if position_ms >= covered - 300_000 else "",
+        "previously": previously,
+        "notes": [[n["from"], n["to"], n["text"]] for n in shown],
+    }
+
+
 class Story:
     """One title's notes as it plays, {"from", "to", "text"} a stretch at a time, the older ones folded into "the
     story so far". Kept per title, so a film finished tomorrow goes on from where it stopped.
@@ -1109,9 +1152,7 @@ class Story:
     def __init__(self, c, now_playing):
         self.c = c
         self.title = _title(now_playing)
-        self.path = story_dir(c) / (
-            _safe(f"{now_playing['server']}-{now_playing['key']}") + ".json"
-        )
+        self.path = story_path(c, now_playing["server"], now_playing["key"])
         self.lock = threading.Lock()
         self.notes, self.so_far, self.folded = [], "", 0
         self.added = 0  # notes written in this sitting
@@ -1173,17 +1214,9 @@ class Story:
             ]
 
     def for_scene(self, position_ms):
-        """{"so_far", "notes": [[from, to, text]]}: nothing past the playhead. Watched again from well before what
-        the story so far covers, it is left out."""
         with self.lock:
-            covered = self.notes[self.folded - 1]["to"] if self.folded else 0
-            so_far = self.so_far if position_ms >= covered - 300_000 else ""
-        notes = self.open_notes(position_ms)[-NOTES_OPEN:]
-        return {
-            "so_far": so_far,
-            "previously": self.previously,
-            "notes": [[n["from"], n["to"], n["text"]] for n in notes],
-        }
+            notes, so_far, folded = list(self.notes), self.so_far, self.folded
+        return _scene_story(notes, so_far, folded, position_ms, self.previously)
 
     def known(self, before_ms):
         """What the note-taker is told of before this stretch: the story so far and the last two notes."""
@@ -1758,6 +1791,7 @@ class Follower:
         self.story = None  # the notes on this title (Story)
         self.note_from = None  # where the stretch being watched for the next note began
         self.note_job = None
+        self.note_asap = False  # her reply asked for a note on the stretch so far
         self.item = None  # the title being followed: (kind, server address, key)
         self.view = c  # the companion as seen from the server that title is on
         self.track = Track([])
@@ -1846,9 +1880,10 @@ class Follower:
             self._write_scene(at)
         if fresh:
             self._consider(fresh, at)
+        seeing = self.story is not None and sight_on(self.c)
         return (
             1.0
-            if self.head.state == "playing" and self.track
+            if self.head.state == "playing" and (self.track or seeing)
             else (READ_PLAYING_S if self.head.state == "playing" else READ_PAUSED_S)
         )
 
@@ -1960,20 +1995,27 @@ class Follower:
         """Two minutes watched since the last note: a note on that stretch (beside the follower)."""
         if self.story is None or not story_on(self.c):
             return
+        if self._asked_for_a_note():
+            self.note_asap = True
         if self.note_from is None or position < self.note_from:
             self.note_from = position
             return
-        if position - self.note_from < BEAT_MS:
+        watched = position - self.note_from
+        if watched < BEAT_MS and not (self.note_asap and watched >= NOTE_NOW_MIN_MS):
             return
         if self.note_job is not None and self.note_job.is_alive():
             return  # the last note is still being written: this stretch grows until it is done
+        self.note_asap = False
         span = (self.note_from, position)
         self.note_from = position
         if self.story.covered(*span) or not self._together_ok(self.now):
             return  # watched again after a skip back (it has its note), or not something they watch together
         lines = self.track.ended_between(span[0], span[1])
         video = (self.plan or {}).get("video")
-        args = (self.view, span, lines, dict(self.now), self.story, video)
+        # a shorter stretch (asked for mid-film) gets fewer glimpses, and its note comes sooner
+        count = round(BEAT_FRAMES * (span[1] - span[0]) / BEAT_MS)
+        count = max(3, min(BEAT_FRAMES, count))
+        args = (self.view, span, lines, dict(self.now), self.story, video, count)
         if not self.threaded:
             self._note(*args)
             return
@@ -1982,7 +2024,20 @@ class Follower:
         )
         self.note_job.start()
 
-    def _note(self, view, span, lines, now_playing, story, video):
+    def _asked_for_a_note(self):
+        """Her reply asked for a note on the stretch so far (catch_up), lately enough to still matter."""
+        path = note_request_path(self.c)
+        try:
+            asked = json.loads(path.read_text(encoding="utf-8"))
+            path.unlink()
+        except (OSError, ValueError):
+            return False
+        try:
+            return time.time() - float(asked.get("at") or 0) < NOTE_ASK_FRESH_S
+        except (AttributeError, TypeError, ValueError):
+            return False
+
+    def _note(self, view, span, lines, now_playing, story, video, count=BEAT_FRAMES):
         """One stretch's note, and a fold of the oldest notes when it is time. A failure is a stretch without a note,
         never a stopped follower; the glimpses are deleted as soon as the note is written.
         """
@@ -1990,8 +2045,8 @@ class Follower:
         try:
             if video and sight_on(self.c):
                 folder = frames_dir(self.c) / uuid.uuid4().hex[:12]
-                step = (span[1] - span[0]) / BEAT_FRAMES
-                moments = [int(span[0] + step * (i + 0.5)) for i in range(BEAT_FRAMES)]
+                step = (span[1] - span[0]) / count
+                moments = [int(span[0] + step * (i + 0.5)) for i in range(count)]
                 frames = self.frames(view, video, moments, folder)
             if not frames and not lines:
                 return
@@ -2201,6 +2256,8 @@ class Follower:
             ),
             "title": _title(self.now),
             "server": self.now["server"],
+            "key": self.now.get("key"),
+            "note_from": self.note_from,
             "state": self.now["state"],
             "position_ms": self.now["position_ms"],
             "length_ms": self.now.get("length_ms"),
@@ -2340,19 +2397,69 @@ def just_watched(c, now=None):
     return "\n".join(out)[:2400]
 
 
-def scene_now(c, now=None):
-    """The scene, when it is now (fresh), for the context builder; "" otherwise."""
-    now = now or dt.datetime.now(dt.timezone.utc)
+def _fresh_scene(c, now):
+    """(scene data, the playhead now) when the scene is now; (None, 0) otherwise. While it plays, the playhead runs
+    on from when the scene was written."""
     try:
         data = json.loads(scene_path(c).read_text(encoding="utf-8"))
         checked = dt.datetime.fromisoformat(data["checked_at"])
+        age = (now - checked).total_seconds()
     except (OSError, ValueError, KeyError, TypeError):
-        return ""
-    age = (now - checked).total_seconds()
+        return None, 0
     fresh = SCENE_PAUSED_FRESH_S if data.get("state") == "paused" else SCENE_FRESH_S
     if age < -60 or age > fresh:
+        return None, 0
+    position = int(data.get("position_ms") or 0)
+    if data.get("state") == "playing":
+        position += int(max(0.0, age) * 1000)
+    return data, position
+
+
+def scene_now(c, now=None):
+    """The scene, when it is now (fresh), for the context builder; "" otherwise. The notes are read as saved, so one
+    written since the scene was cannot be missed."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    data, position = _fresh_scene(c, now)
+    if data is None:
         return ""
+    if data.get("key") and data.get("server"):
+        saved = read_story(c, data["server"], data["key"])
+        if saved:
+            previously = (data.get("story") or {}).get("previously", "")
+            story = _scene_story(
+                saved["notes"], saved["so_far"], saved["folded"], position, previously
+            )
+            data = {**data, "story": story}
     return render_scene(c, data)
+
+
+def catch_up(c, now=None, wait_s=NOTE_WAIT_S, sleep=time.sleep):
+    """He is talking while it plays, and what happened since the newest note is likely what he means: ask the
+    follower for a note on the stretch so far and wait for it, a few seconds at most. True when one arrived.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if not sight_on(c) or not story_on(c):
+        return False
+    data, position = _fresh_scene(c, now)
+    if data is None or data.get("state") != "playing" or not data.get("key"):
+        return False
+    server, key = data.get("server") or "", data["key"]
+    noted = [n["to"] for n in read_story(c, server, key).get("notes") or []]
+    if position - max(noted + [int(data.get("note_from") or 0)]) < NOTE_STALE_MS:
+        return False
+    try:
+        path = note_request_path(c)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cp.atomic_write(path, json.dumps({"at": time.time(), "position_ms": position}))
+    except OSError:
+        return False
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
+        sleep(0.4)
+        noted = [n["to"] for n in read_story(c, server, key).get("notes") or []]
+        if noted and max(noted) >= position - 5000:
+            return True
+    return False
 
 
 def recent(c, limit=6, hours=36, now=None):

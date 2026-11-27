@@ -548,6 +548,47 @@ def test_a_refused_glimpse_falls_back_to_what_was_said(companion, server):
     )
 
 
+def test_a_word_mid_film_gets_a_note_on_the_last_minute_first(companion, server):
+    # "that jump!": the two-minute note has not reached it yet; her reply asks for one and waits a few seconds
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    grabbed = []
+    f, clock, _asked, _sent = follower(
+        c,
+        {1000.0: playing_at(600_000)},
+        fetch=with_video,
+        glimpses=glimpses_into(grabbed),
+    )
+    run_until(f, clock, 1050.0)
+    f._write_scene(clock.t)
+    assert f.story.open_notes() == []
+
+    def beside(_seconds):  # the follower runs on while her reply waits
+        clock.t += 0.4
+        f.tick()
+
+    assert wa.catch_up(c, wait_s=5, sleep=beside) is True
+    (note,) = f.story.open_notes()
+    assert note["from"] == 600_000 and note["to"] >= 649_000
+    assert (
+        len(grabbed[0][1]) == 3
+    )  # a short stretch: fewer glimpses, so the note comes sooner
+    assert not wa.note_request_path(c).exists()
+    assert "Note 1." in wa.scene_now(
+        c
+    )  # read as saved, though the scene was written before it
+    assert (
+        wa.catch_up(c, wait_s=5, sleep=beside) is False
+    )  # the newest note is fresh: no waiting
+    # an old request is not acted on; without sight there is nothing to wait for
+    wa.note_request_path(c).write_text(json.dumps({"at": 0}), encoding="utf-8")
+    run_until(f, clock, clock.t + 30)
+    assert len(f.story.open_notes()) == 1 and not wa.note_request_path(c).exists()
+    c.watchalong_sight = False
+    run_until(f, clock, clock.t + 30)
+    assert wa.catch_up(c, wait_s=5, sleep=beside) is False
+
+
 def test_older_notes_fold_into_the_story_so_far(companion, server):
     c = connect(companion, server)
     c.watchalong, c.watchalong_sight = "quiet", True

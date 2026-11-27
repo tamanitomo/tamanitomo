@@ -1161,6 +1161,10 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
     try:
         import companion_watchalong
 
+        if msg and platform.lower() != "cron":
+            # He is talking while it plays: with sight on, a note on the stretch since the newest one is asked for
+            # and waited on (a few seconds), so "that jump!" is something she saw too.
+            companion_watchalong.catch_up(c, now)
         scene = companion_watchalong.scene_now(c, now)
         if scene:
             # While they watch, the film is the thing they share: it outlasts most sections when space is short.
