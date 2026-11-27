@@ -449,6 +449,11 @@ class Companion:
         default_factory=lambda: ["last", "watch"]
     )
     watchalong_scope: str = "anything"
+    # While she follows along she keeps the story, a short note every two minutes on her
+    # background model. watchalong_sight adds a few frames of each stretch to its note (keyframes
+    # behind the playhead, read from the server, sent to that model, deleted once the note is
+    # written), so a fight or a kiss with no words in it is something she saw too.
+    watchalong_sight: bool = False
     # A bridge to the human's own devices for her short messages (a buzz on the watch, a
     # line on something they wear): POST {text, kind: tap|message|nudge, surface: auto |
     # watch | wearable | both, id} with a bearer
@@ -507,6 +512,8 @@ class Companion:
             )
         if not isinstance(self.wearable_photos, bool):
             raise ValueError("wearable_photos must be true or false")
+        if not isinstance(self.watchalong_sight, bool):
+            raise ValueError("watchalong_sight must be true or false")
         if not isinstance(self.local_web_reader, bool):
             raise ValueError("local_web_reader must be true or false")
         if self.alerts not in ("app", "chat"):

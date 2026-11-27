@@ -1,3 +1,33 @@
+## 3.40.0 — She keeps the story while you watch, and can see it too (2026-11-27)
+
+- **The story so far.** Following along used to mean the last 75 seconds of dialogue: anything earlier in the film,
+  and anything with no words in it, she could not talk about. Now, every two minutes of playback, what was said in
+  that stretch becomes one short note on her background model, the older notes folded into "the story so far"
+  three at a time. While it plays, her context has the story, the newest notes, the last lines and what she said;
+  her own reactions are grounded in it too. Nothing past the playhead is ever noted; a skip starts a new stretch
+  (what was skipped is never noted) and a stretch watched again is not noted twice. Kept per title, so a film
+  finished tomorrow goes on from where it stopped.
+- **She can see it** (`watchalong_sight`, a new switch under watching together; off unless chosen). A few frames
+  of each stretch go with its note: eight evenly through the two minutes, each the keyframe at or before its moment,
+  read through the same local relay as the film's dialogue and deleted once the note is written. A fight, a leap
+  or a kiss with no words in it is something she saw. Refused or unanswered with pictures, the note is written
+  from what was said alone. Measured on a real Blu-ray episode: about a megabyte of the film read per frame, and a
+  note costs a few hundredths of a cent on a small model.
+- **Two bugs found on the way, both of which would have shown frames from the future:** without `-copyts` a
+  still-image output drops the keyframe the seek lands on (stamped before the seek point) and writes the next one;
+  and decoding only key frames skips a Blu-ray's open-GOP keyframes (on the real episode, a frame 5 seconds past the
+  moment, after reading 6.5 MB). Neither is used; the test film is open-GOP, so a frame from after the moment fails.
+- **Just watched.** For four hours after it ends, her context has what they watched, the whole story and what she
+  said, so "that fight though" after the credits is something she can answer.
+- **Remembered.** When it ends (a few minutes watched, or a word from her), the whole story goes into her watching
+  log; her monthly chapters list what they watched with its story, and "on this day" says what it was about. The
+  next episode of a show, within two weeks, comes with the story of the last one.
+- **Anime releases.** A text track titled "Signs / Songs" (often the first, often the default) carries no dialogue;
+  it is passed over like a forced track, even when it is the one being shown. A film without text subtitles in her
+  language is listened to on the audio track in her language, not simply the first; with none in her language, it
+  is not listened to at all (the speech model would turn other speech into confident English nonsense), and with
+  sight on she still sees it.
+
 ## 3.39.2 — Fewer false moments while watching (2026-11-27)
 
 - **What lands, tuned on real subtitles.** Each line that reaches the pace's threshold spends one of her few

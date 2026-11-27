@@ -256,10 +256,19 @@ def playing_at(position_ms, state="playing", key="film-1", can_message=False):
     }  # fmt: skip
 
 
-def follower(c, script, replies=None):
-    """A follower on fakes: `script` maps clock time to what the server reports."""
+def follower(c, script, replies=None, notes=None, fetch=None, glimpses=None):
+    """A follower on fakes: `script` maps clock time to what the server reports. Notes are written in step; each
+    note call answers from `notes`, then "Note N."; a fold answers "The story so far, folded.".
+    """
     clock = Clock()
-    asked, sent = [], []
+    asked, sent, seen, count = [], [], [], [0]
+
+    def see(_c, messages):
+        seen.append(messages)
+        if "running story" in messages[0]["content"]:
+            return "The story so far, folded."
+        count[0] += 1
+        return notes.pop(0) if notes else f"Note {count[0]}."
 
     def read(_c):
         # Like a server: the player reports every ten seconds, so the position it gives is up to that stale.
@@ -295,10 +304,14 @@ def follower(c, script, replies=None):
         c,
         clock=clock,
         read=read,
-        fetch=lambda _c, _p: (SRT, "1"),
+        fetch=fetch or (lambda _c, _p: (SRT, "1")),
         speak=speak,
         send=send,
+        see=see,
+        frames=glimpses or (lambda *_a, **_k: []),
+        threaded=False,
     )
+    f.seen = seen
     return f, clock, asked, sent
 
 
@@ -391,6 +404,272 @@ def test_replies_are_read_kindly():
     assert wa.parse_reply("SILENT") is None
     assert wa.parse_reply('{"say": "hm", "buzz": "earthquake"}')["buzz"] == "message"
     assert len(wa.parse_reply(json.dumps({"say": "x" * 500}))["say"]) == wa.SAY_CHARS
+
+
+# ---- seeing it, and keeping the story --------------------------------------------------------------------------------
+def with_video(_c, _p):
+    return {"raw": SRT, "stream": "1", "why": "", "read": None,
+            "video": {"path": "/library/parts/9/9/film.mkv", "kbps": 4000}}  # fmt: skip
+
+
+def glimpses_into(record):
+    """A stand-in for reading frames off the server: a file per moment asked for."""
+
+    def grab(_view, video, moments, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        out = []
+        for ms in moments:
+            path = folder / f"{ms}.jpg"
+            path.write_bytes(b"\xff\xd8 a stand-in picture")
+            out.append((ms, path))
+        record.append((video, list(moments), folder))
+        return out
+
+    return grab
+
+
+def test_signs_and_songs_tracks_are_never_followed():
+    streams = [
+        {"id": "3", "text": True, "sidecar": False, "forced": False, "hi": False, "lang": "eng", "title": "Signs / Songs"},
+        {"id": "4", "text": True, "sidecar": False, "forced": False, "hi": False, "lang": "eng", "title": "Dialogue"},
+    ]  # fmt: skip
+    assert wa._choose(streams, None)["id"] == "4"
+    assert (
+        wa._choose(streams, "3")["id"] == "4"
+    )  # a dub shows only the signs; the dialogue is still followed
+    assert wa._choose(streams[:1], None) is None  # signs only: listened to instead
+    assert wa._choose([{**streams[1], "title": "English [Full]"}], None)["id"] == "4"
+
+
+def test_she_listens_in_her_own_language_or_not_at_all(companion):
+    assert wa._audio([{"index": 1, "lang": "jpn"}, {"index": 2, "lang": "eng"}]) == 2
+    assert (
+        wa._audio([{"index": 1, "lang": "jpn"}]) is False
+    )  # the speech model would only invent English
+    assert wa._audio([{"index": 1, "lang": ""}]) is None and wa._audio([]) is None
+    plan = {"read": {"path": "/x", "index": None, "kbps": 1, "audio": 2}}
+    assert "0:2" in wa.Reader(companion, plan, wa.Track(), 0, realtime=False).command(
+        "http://x"
+    )
+    row = {"server": "jellyfin", "key": "abc", "media_source": "abc", "kbps": 9000, "subtitle_stream": None,
+           "streams": [{"Type": "Audio", "Index": 1, "Language": "jpn"},
+                       {"Type": "Subtitle", "Index": 3, "Language": "eng", "IsTextSubtitleStream": False,
+                        "Title": "Dialogue"}]}  # fmt: skip
+    plan = wa.dialogue(companion, row)
+    assert plan["read"] is None and "another language" in plan["why"]
+    assert plan["video"]["path"].startswith(
+        "/Videos/abc/stream?static=true"
+    )  # it can still be seen
+    row["streams"].insert(0, {"Type": "Audio", "Index": 0, "Language": "eng"})
+    assert wa.dialogue(companion, row)["read"]["audio"] == 0
+
+
+def test_she_keeps_the_story_as_it_plays_and_never_past_the_playhead(companion, server):
+    c = connect(companion, server)
+    c.watchalong = (
+        "quiet"  # she never speaks up on her own; the story is kept all the same
+    )
+    f, clock, asked, _sent = follower(
+        c,
+        {1000.0: playing_at(2_400_000)},
+        notes=["Two clockmakers argue in a workshop; one says he will always love her.",
+               "She asks him to promise he won't leave."],
+    )  # fmt: skip
+    run_until(f, clock, 1275.0)
+    first, second = f.story.open_notes()
+    assert first["text"].startswith("Two clockmakers") and second["text"].startswith(
+        "She asks him"
+    )
+    assert first["from"] == 2_400_000 and first["to"] - first["from"] >= wa.BEAT_MS
+    assert second["from"] == first["to"]  # one stretch after another
+    told = f.seen[0][1]["content"]
+    assert "I'll always love you, no matter what." in told
+    assert (
+        "Promise me you won't leave." not in told
+    )  # said after that stretch: not known yet
+    assert "Promise me you won't leave." in f.seen[1][1]["content"]
+    assert all(
+        isinstance(m[1]["content"], str) for m in f.seen
+    )  # no sight: no pictures
+    assert asked == []
+    scene = wa.scene_now(c)
+    assert "The story so far" in scene
+    assert scene.index("Two clockmakers") < scene.index("She asks him")
+    assert (
+        len(wa.Story(c, playing_at(2_640_000)).open_notes()) == 2
+    )  # kept: tomorrow goes on from here
+
+
+def test_with_sight_she_glimpses_each_stretch_and_a_seek_starts_a_new_one(
+    companion, server
+):
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    grabbed = []
+    f, clock, _asked, _sent = follower(
+        c, {1000.0: playing_at(600_000), 1060.0: playing_at(3_000_000)}, fetch=with_video,
+        glimpses=glimpses_into(grabbed),
+    )  # fmt: skip
+    run_until(f, clock, 1200.0)
+    notes = f.story.open_notes()
+    assert (
+        len(notes) == 1 and notes[0]["from"] == 3_000_000
+    )  # the minute before the skip is never noted
+    video, moments, folder = grabbed[0]
+    assert (
+        video["path"] == "/library/parts/9/9/film.mkv"
+        and len(moments) == wa.BEAT_FRAMES
+    )
+    assert all(
+        3_000_000 <= m <= notes[0]["to"] for m in moments
+    )  # only what was watched
+    assert not folder.exists()  # deleted once the note was written
+    content = f.seen[0][1]["content"]
+    pictures = [part for part in content if part["type"] == "image_url"]
+    assert len(pictures) == wa.BEAT_FRAMES
+    assert pictures[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    assert f"{wa.BEAT_FRAMES} glimpses of the screen follow" in content[0]["text"]
+    assert notes[0]["frames"] == wa.BEAT_FRAMES and notes[0]["lines"] == 0
+
+
+def test_a_refused_glimpse_falls_back_to_what_was_said(companion, server):
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    f, clock, _asked, _sent = follower(
+        c, {1000.0: playing_at(2_400_000)}, fetch=with_video, glimpses=glimpses_into([]),
+        notes=["", "He tells her he will always love her."],
+    )  # fmt: skip
+    run_until(f, clock, 1125.0)
+    assert [n["text"] for n in f.story.open_notes()] == [
+        "He tells her he will always love her."
+    ]
+    assert isinstance(f.seen[0][1]["content"], list) and isinstance(
+        f.seen[1][1]["content"], str
+    )
+
+
+def test_older_notes_fold_into_the_story_so_far(companion, server):
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    f, clock, _asked, _sent = follower(
+        c, {1000.0: playing_at(600_000)}, fetch=with_video, glimpses=glimpses_into([])
+    )
+    run_until(f, clock, 1000.0 + 10 * 120 + 5)
+    story = f.story
+    assert story.so_far == "The story so far, folded." and story.folded == 3
+    assert len(story.open_notes()) == 7
+    folds = [m for m in f.seen if "running story" in m[0]["content"]]
+    assert len(folds) == 1
+    assert (
+        "Note 1." in folds[0][1]["content"] and "Note 4." not in folds[0][1]["content"]
+    )
+    f._write_scene(clock.t)
+    scene = wa.scene_now(c)
+    assert "The story so far, folded." in scene and "Note 10." in scene
+    assert (
+        "Note 1." not in scene and "Note 4." not in scene
+    )  # folded, or older than the last six
+
+
+def test_when_it_ends_she_remembers_it_and_can_talk_about_it_after(companion, server):
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    ep1 = {**playing_at(600_000, key="ep-1"), "what": "episode", "show": "Harbor Lights", "season": 1,
+           "episode": 1, "length_ms": 1_440_000}  # fmt: skip
+    f, clock, _asked, _sent = follower(
+        c, {1000.0: ep1, 1400.0: None}, fetch=with_video, glimpses=glimpses_into([])
+    )
+    run_until(f, clock, 1460.0)
+    rows = [
+        json.loads(x) for x in wa.log_path(c).read_text(encoding="utf-8").splitlines()
+    ]
+    watched = [r for r in rows if r["event"] == "watched"]
+    assert len(watched) == 1 and watched[0]["show"] == "Harbor Lights"
+    assert (
+        watched[0]["story"] == "The story so far, folded."
+        and watched[0]["finished"] is False
+    )
+    assert wa.scene_now(c) == ""
+    after = wa.just_watched(c)
+    assert "stopped it at" in after and "The story so far, folded." in after
+    text = context.build(
+        c, {"extra": {"user_message": "that fight though", "platform": "telegram"}}
+    )
+    assert "[Just watched together" in text and "The story so far, folded." in text
+    assert (
+        wa.just_watched(c, dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5))
+        == ""
+    )
+    ep2 = {**ep1, "key": "ep-2", "episode": 2, "position_ms": 0}
+    assert wa.previously(c, ep2).endswith(
+        "The story so far, folded."
+    )  # the next episode knows the last one
+    assert wa.previously(c, {**ep2, "show": "Another Show"}) == ""
+
+
+def test_a_few_seconds_played_are_not_a_memory(companion, server):
+    c = connect(companion, server)
+    c.watchalong = "quiet"
+    f, clock, _asked, _sent = follower(c, {1000.0: playing_at(2_400_000), 1060.0: None})
+    run_until(f, clock, 1100.0)
+    rows = [
+        json.loads(x) for x in wa.log_path(c).read_text(encoding="utf-8").splitlines()
+    ]
+    assert not [r for r in rows if r["event"] == "watched"] and wa.just_watched(c) == ""
+
+
+def test_a_glimpse_is_the_keyframe_at_or_before_its_moment(companion, ranged, tmp_path):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    # A colour every five seconds, a keyframe every ten: at 17 s the screen is cyan, the keyframe before it (10 s)
+    # lime and the one after it (20 s) blue; at 27 s magenta, blue before, white after. Open GOPs with B-frames, as
+    # on a Blu-ray: decoding only key frames skips their keyframes and lands at 30 s for both (white).
+    colours = ["red", "yellow", "lime", "cyan", "blue", "magenta", "white", "black"]
+    parts = ";".join(
+        f"color=c={c}:s=160x120:d=5:r=5[c{i}]" for i, c in enumerate(colours)
+    )
+    joined = "".join(f"[c{i}]" for i in range(len(colours)))
+    film = tmp_path / "keys.mkv"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-filter_complex", f"{parts};{joined}concat=n={len(colours)}:v=1:a=0",
+         "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+         "-x264-params", "open-gop=1:bframes=2:keyint=50:min-keyint=50:scenecut=0", str(film)],
+        check=True,
+    )  # fmt: skip
+    Ranged.files["/library/parts/2/2/keys.mkv"] = film.read_bytes()
+    c = connect(companion, ranged)
+    got = wa.grab_frames(
+        c, {"path": "/library/parts/2/2/keys.mkv"}, [17_000, 27_000], tmp_path / "g"
+    )
+    assert [ms for ms, _ in got] == [17_000, 27_000]
+
+    def colour(path):
+        rgb = subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf", "scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+            capture_output=True, check=True,
+        ).stdout  # fmt: skip
+        return tuple(int(v > 128) for v in rgb[:3])
+
+    assert colour(got[0][1]) == (
+        0,
+        1,
+        0,
+    )  # lime: the keyframe at 10 s, not cyan (the moment) nor blue (after it)
+    assert colour(got[1][1]) == (
+        0,
+        0,
+        1,
+    )  # blue: the keyframe at 20 s, never white (30 s)
+    assert all(
+        h.get("X-Plex-Token") == TOKEN for h in Ranged.seen
+    )  # the relay added the token
+    assert all(
+        TOKEN not in arg
+        for arg in wa.frame_command("http://127.0.0.1:1/x", 15_000, "out.jpg")
+    )
 
 
 # ---- her context ---------------------------------------------------------------------------------------------------
@@ -769,3 +1048,11 @@ def test_reading_is_refused_when_it_would_crowd_the_network(
         },
     )
     assert not ok and "ffmpeg is not installed" in why
+
+
+def test_sight_is_a_switch_and_off_unless_chosen(tmp_path):
+    made = dict(agent="Nova", human="Robin", hermes_root=tmp_path / "h", vault=tmp_path / "v", timezone="UTC",
+                soul_in_vault=False)  # fmt: skip
+    assert cc.Companion(**made).watchalong_sight is False
+    with pytest.raises(ValueError):
+        cc.Companion(**made, watchalong_sight="yes")

@@ -498,6 +498,11 @@ const settingsPanels=[
       </div>
     </div>
   </div>
+  <p class="small dim" style="margin-top:10px">While she follows along she keeps the story: a short note every two minutes of what was said, on her background model, so she can talk about anything you have watched so far, and for a few hours after it ends. The story goes into her memory of watching it with you.</p>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px">
+    <input type="checkbox" id="watchalong-sight" ${s.watchalong_sight?'checked':''}>
+    Let her see it too: a few frames of each two minutes (never ahead of where you are) go with the note, so a fight, a chase or a kiss with no words in it is something she saw. The frames are deleted once the note is written.
+  </label>
   <p class="small dim" style="margin-top:10px">Where what she says reaches you, in this order:</p>
   <div class="sensor-grid">
     ${reachRow('last','Where you last talked','On the device you wear if that is where you were talking, in the chat if that is where you were. Your other choices below still apply.')}
@@ -560,6 +565,7 @@ const settingsPanels=[
     const payload={
       watchalong:host.querySelector('#watchalong').value,
       watchalong_scope:host.querySelector('#watchalong-scope').value,
+      watchalong_sight:host.querySelector('#watchalong-sight').checked,
       watchalong_reach:[...host.querySelectorAll('[data-reach]')].filter(x=>x.checked).map(x=>x.dataset.reach),
       sensors:[...(current.sensors||[]).filter(k=>!mine.has(k)),...real.filter(x=>x.checked).map(x=>x.dataset.realsense)],
       device_bridge_url:host.querySelector('#bridge-url').value.trim(),

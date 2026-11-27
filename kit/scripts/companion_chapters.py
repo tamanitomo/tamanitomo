@@ -249,16 +249,25 @@ def kept(c, month):
     try:
         import companion_watchalong as watchalong
 
-        said = [
+        rows = [
             r
             for r in _rows(watchalong.log_path(c))
-            if r.get("event") == "said" and str(r.get("at") or "")[:7] == month
+            if str(r.get("at") or "")[:7] == month
         ]
+        said = [r for r in rows if r.get("event") == "said"]
         if said:
             out.append("Things you said while watching together:")
             out.extend(
                 f"- {r.get('title') or ''}: \"{_clip(r.get('said'), 100)}\""
                 for r in said[:10]
+            )
+        # The story of each, from the notes she kept as it played (glimpses of the screen and what was said).
+        stories = [r for r in rows if r.get("event") == "watched" and r.get("story")]
+        if stories:
+            out.append("What you watched together, from your notes as it played:")
+            out.extend(
+                f"- {r.get('title') or ''}: {_clip(r.get('story'), 260)}"
+                for r in stories[-12:]
             )
     except Exception:  # noqa: BLE001
         pass

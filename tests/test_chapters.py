@@ -135,6 +135,24 @@ class ChapterTests(unittest.TestCase):
             lines[0],
         )
 
+    def test_what_they_watched_together_comes_with_its_story(self):
+        rows = [
+            {"event": "said", "title": "Harbor Lights (2019)", "said": "aww, same", "at": "2026-10-11T02:10:00+00:00"},
+            {"event": "watched", "title": "Harbor Lights (2019)", "at": "2026-10-11T02:40:00+00:00",
+             "story": "Two clockmakers fall out over a stolen design, then make up on the pier at dawn."},
+            {"event": "watched", "title": "Another Film", "at": "2026-11-02T02:40:00+00:00", "story": "Not this month."},
+        ]  # fmt: skip
+        with (self.c.life / "watchalong.jsonl").open("w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows))
+        text = chapters.kept(self.c, "2026-10")
+        self.assertIn('- Harbor Lights (2019): "aww, same"', text)
+        self.assertIn(
+            "What you watched together, from your notes as it played:\n"
+            "- Harbor Lights (2019): Two clockmakers fall out over a stolen design",
+            text,
+        )
+        self.assertNotIn("Not this month", text)
+
     def test_oldest_month_first_then_the_year_then_so_far(self):
         self.month_of_talk(2026, 11)
         self.month_of_talk(2026, 12)

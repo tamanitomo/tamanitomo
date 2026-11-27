@@ -218,6 +218,20 @@ def close(c, days):
     return out
 
 
+def stories(c, days):
+    """{date: (title, its story)} of what they watched together that day, from the notes she kept as it played."""
+    import companion_watchalong as watchalong
+
+    tz, wanted, out = _tz(c), set(days), {}
+    for row in _rows(watchalong.log_path(c)):
+        if row.get("event") != "watched" or not row.get("story"):
+            continue
+        day = _date_of(row.get("at"), tz)
+        if day in wanted and day not in out:
+            out[day] = (row.get("title") or "", _quote(row.get("story"), 160))
+    return out
+
+
 def reactions(c, days):
     """{date: (what she said, title)} from watching together, live."""
     import companion_watchalong as watchalong
@@ -242,6 +256,7 @@ def items(c, now=None):
         "kept": kept(c, dates),
         "close": close(c, dates),
         "watched": watched(c, dates),
+        "stories": stories(c, dates),
         "reactions": reactions(c, dates),
         "said": said(c, dates),
     }
@@ -258,7 +273,10 @@ def items(c, now=None):
             )
         if day in sources["close"]:
             lines.append(f'you felt close: "{sources["close"][day]}"')
-        if day in sources["watched"]:
+        if day in sources["stories"]:
+            title, story = sources["stories"][day]
+            lines.append(f"you two watched {title} ({story})")
+        elif day in sources["watched"]:
             titles = sources["watched"][day][:2]
             lines.append("you two watched " + " and ".join(titles))
         if day in sources["reactions"]:

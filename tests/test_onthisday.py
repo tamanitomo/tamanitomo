@@ -107,6 +107,20 @@ class OnThisDayTests(unittest.TestCase):
             text,
         )
 
+    def test_what_they_watched_together_comes_with_its_story(self):
+        self.write("viewing.jsonl", [
+            {"kind": "seen", "what": "movie", "title": "Harbor Lights", "year": 2019, "together": True,
+             "at": on(2028, 2, 14).isoformat()},
+        ])  # fmt: skip
+        self.write("watchalong.jsonl", [{"event": "watched", "title": "Harbor Lights (2019)",
+                                         "story": "Two clockmakers fall out over a stolen design, then make up.",
+                                         "at": on(2028, 2, 14, 22).isoformat()}])  # fmt: skip
+        text, _data = otd.render(self.c, TODAY)
+        self.assertIn(
+            "you two watched Harbor Lights (2019) (Two clockmakers fall out over a stolen design, then make up.)",
+            text,
+        )
+
     def test_a_moment_he_asked_her_to_keep_comes_first(self):
         # "remember this" on his watch: the device bridge records it with that evidence; a plain note the same day waits
         self.write("relationship.jsonl", [

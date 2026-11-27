@@ -1166,10 +1166,21 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             parts.append(
                 (
                     5,
-                    "[On screen now: talk about what was actually said; you know nothing past the playhead]\n"
-                    + scene,
+                    "[On screen now: talk about what the two of you actually saw and heard; you know nothing "
+                    "past the playhead]\n" + scene,
                 )
             )
+        else:
+            # It ended a little while ago: still the thing to talk about, as someone who watched it beside them.
+            watched = companion_watchalong.just_watched(c, now)
+            if watched:
+                parts.append(
+                    (
+                        5,
+                        "[Just watched together: talk about it as someone who watched it beside them]\n"
+                        + watched,
+                    )
+                )
     except Exception:  # noqa: BLE001 -- an optional section never costs her the reply
         pass
 
