@@ -1,3 +1,9 @@
+## 3.42.6 — "Just now" (2026-11-27)
+
+- What they just watched reads "just now" or "a minute ago" in the first two minutes after it ends, not "0 minutes
+  ago". (A full rehearsal on a real film: notes, a mid-film catch-up in 4.4 s, her reaction on a line, and the whole
+  story kept at the end; no errors.)
+
 ## 3.42.5 — Her reactions mid-film reach you again (thinking models) (2026-11-27)
 
 - **Every reaction was silence on a thinking chat model.** Her small "would you say something?" call allowed 200

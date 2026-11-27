@@ -2547,8 +2547,20 @@ def just_watched(c, now=None):
         local = ended.astimezone(ZoneInfo(c.timezone)).strftime("%H:%M")
     except Exception:  # noqa: BLE001 -- an unknown zone: the time as it was stored
         local = ended.strftime("%H:%M")
-    ago = int(age // 60)
-    ago = f"{ago} minutes ago" if ago < 90 else f"about {round(age / 3600)} hours ago"
+    minutes = int(age // 60)
+    ago = (
+        "just now"
+        if minutes < 1
+        else (
+            "a minute ago"
+            if minutes == 1
+            else (
+                f"{minutes} minutes ago"
+                if minutes < 90
+                else f"about {round(age / 3600)} hours ago"
+            )
+        )
+    )
     if data.get("finished"):
         head = f"{data.get('title')}: you watched it to the end with {c.human} at {local} ({ago})."
     else:
