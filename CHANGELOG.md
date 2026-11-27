@@ -1,3 +1,11 @@
+## 3.41.2 — A restore drill that reports itself (2026-11-27)
+
+- The hourly health watch already alerts on a backup that reports itself failing or going stale
+  (`state/vault-backup-last.json`). A backup never restored is a hope, though, so a restore drill can now report
+  itself the same way, in `state/restore-drill-last.json` (`{"ok": bool, "at": ISO, "error": ...}`): a failed drill
+  ("the backup may not restore") or none for nine days is a problem, alerted like any other. Nothing is said when no
+  drill is set up.
+
 ## 3.41.1 — A heavy Jellyfin file is no longer read in full to listen to it (2026-11-27)
 
 - A Jellyfin session does not say how heavy the file is, so the guard against reading a file heavier than 20 Mb/s

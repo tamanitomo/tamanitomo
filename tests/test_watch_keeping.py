@@ -148,6 +148,42 @@ class KeepingTests(unittest.TestCase):
         )
         self.assertFalse([p for p in self.problems() if "backup" in p])
 
+    def test_a_restore_drill_that_reports_itself(self):
+        state = self.c.home / "state"
+        state.mkdir(parents=True, exist_ok=True)
+        self.assertFalse(
+            [p for p in self.problems() if "restore drill" in p]
+        )  # none set up: nothing to say
+        report = state / "restore-drill-last.json"
+        report.write_text(
+            json.dumps(
+                {
+                    "ok": False,
+                    "at": NOW.isoformat(),
+                    "error": "integrity check: malformed",
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertTrue(
+            any(
+                "the last restore drill failed" in p and "malformed" in p
+                for p in self.problems()
+            )
+        )
+        report.write_text(
+            json.dumps({"ok": True, "at": (NOW - dt.timedelta(days=10)).isoformat()}),
+            encoding="utf-8",
+        )
+        self.assertTrue(
+            any("no restore drill for 10 days" in p for p in self.problems())
+        )
+        report.write_text(
+            json.dumps({"ok": True, "at": (NOW - dt.timedelta(days=3)).isoformat()}),
+            encoding="utf-8",
+        )
+        self.assertFalse([p for p in self.problems() if "restore drill" in p])
+
     def test_the_watch_mends_what_it_can_before_telling_anyone(self):
         self.store.say("tg", "user", "We walked to the old mill and back", at(2, 10, 6))
         vault = pathlib.Path(self.c.vault)

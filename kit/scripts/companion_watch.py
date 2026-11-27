@@ -462,6 +462,8 @@ CHAPTER_LATE_DAYS = (
 BACKUP_STALE_HOURS = (
     36  # a backup that reports itself (state/vault-backup-last.json) this old
 )
+# A restore drill that reports itself (state/restore-drill-last.json): weekly, with two days' grace.
+RESTORE_DRILL_STALE_DAYS = 9
 RECALL_DRILL_DAYS = 7  # how often her recall is tried against things they said long ago
 RECALL_DRILL_TRIES = 5
 RECALL_DRILL_MIN_AGE_DAYS = (
@@ -688,6 +690,26 @@ def check_keeping(c, now):
             )
         elif now - at >= dt.timedelta(hours=BACKUP_STALE_HOURS):
             out.append(f"no backup for {(now - at).total_seconds() / 3600:.0f} hours")
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    # A restore drill may report itself the same way, in state/restore-drill-last.json: a backup never restored is a
+    # hope, and one restored every week (into a scratch folder, checked, and deleted) is a fact.
+    try:
+        report = json.loads(
+            (pathlib.Path(c.home) / "state" / "restore-drill-last.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        at = dt.datetime.fromisoformat(str(report.get("at")))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=now.tzinfo)
+        if report.get("ok") is False:
+            out.append(
+                "the last restore drill failed (the backup may not restore): "
+                + str(report.get("error") or "no reason given")[:120]
+            )
+        elif now - at >= dt.timedelta(days=RESTORE_DRILL_STALE_DAYS):
+            out.append(f"no restore drill for {(now - at).days} days")
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     return out
