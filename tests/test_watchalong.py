@@ -595,6 +595,59 @@ def test_a_word_mid_film_gets_a_note_on_the_last_minute_first(companion, server)
     assert wa.catch_up(c, wait_s=5, sleep=beside) is False
 
 
+def test_a_standout_moment_on_screen_can_get_a_word_from_her(companion, server):
+    # a fight with no words in it never scored as a line; seen, it can be her moment (at the same pace)
+    c = connect(companion, server)
+    c.watchalong_sight = True
+    c.device_bridge_url = server + "/knock"
+    f, clock, asked, sent = follower(
+        c, {1000.0: playing_at(600_000)}, fetch=with_video, glimpses=glimpses_into([]),
+        notes=["A white-haired boy leaps from a rooftop onto the beast.\nSTANDOUT: yes",
+               "They walk home in the rain.\nSTANDOUT: no", "Another huge leap.\nSTANDOUT: yes"],
+    )  # fmt: skip
+    run_until(f, clock, 1125.0)
+    (note,) = f.story.open_notes()
+    assert (
+        note["text"] == "A white-haired boy leaps from a rooftop onto the beast."
+    )  # the flag is not kept
+    assert len(asked) == 1 and sent == [{"say": "aww, same", "buzz": "tap"}]
+    user = asked[0][1]["content"]
+    assert (
+        "What you just saw on screen (your note on the last stretch): A white-haired boy"
+        in user
+    )
+    assert "about what you just saw?" in user and ">>" not in user
+    rows = [
+        json.loads(x) for x in wa.log_path(c).read_text(encoding="utf-8").splitlines()
+    ]
+    assert [r for r in rows if r["event"] == "said"][0]["line"].startswith(
+        "(on screen) A white-haired boy"
+    )
+    run_until(
+        f, clock, 1365.0
+    )  # a plain stretch, then a standout one inside the nine-minute gap
+    assert len(asked) == 1
+
+
+def test_a_note_he_asked_for_never_adds_a_word_of_her_own(companion, server):
+    c = connect(companion, server)
+    c.watchalong_sight = True
+    c.device_bridge_url = server + "/knock"
+    f, clock, asked, _sent = follower(
+        c, {1000.0: playing_at(600_000)}, fetch=with_video, glimpses=glimpses_into([]),
+        notes=["He leaps from the roof.\nSTANDOUT: yes"],
+    )  # fmt: skip
+    run_until(f, clock, 1050.0)
+    f._write_scene(clock.t)
+
+    def beside(_seconds):
+        clock.t += 0.4
+        f.tick()
+
+    assert wa.catch_up(c, wait_s=5, sleep=beside) is True
+    assert asked == []  # he is already talking to her about it
+
+
 def test_older_notes_fold_into_the_story_so_far(companion, server):
     c = connect(companion, server)
     c.watchalong, c.watchalong_sight = "quiet", True

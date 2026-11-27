@@ -1,3 +1,14 @@
+## 3.42.0 — A moment she saw can be her moment (2026-11-27)
+
+- Her own words mid-film came only from lines that land, so a fight, a stunt or a kiss with nothing said never
+  reached her. With sight on, each note now says whether its stretch had a standout moment on screen (people
+  watching together would turn to each other about it); one that did is offered to her like a line that lands, at
+  the same pace (the same gap and hourly ceiling, so never more often), while it is still recent (four minutes),
+  never in the opening or the credits. Her prompt then has what she just saw, from her note. A note asked for
+  because the human was already talking about it never adds a word of its own. On a real episode the small model
+  marked the opening monster scene standout and a quiet scene not.
+- The reaction code is one speaker for both (a line, or what she saw), and the pace check one helper.
+
 ## 3.41.2 — A restore drill that reports itself (2026-11-27)
 
 - The hourly health watch already alerts on a backup that reports itself failing or going stale

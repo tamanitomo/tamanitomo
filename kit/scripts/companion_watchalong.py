@@ -102,6 +102,8 @@ NOTE_STALE_MS = 25_000
 NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
+SEEN_RECENT_MS = 240_000  # a standout moment on screen is still worth a word this long after its stretch ends
+STANDOUT = re.compile(r"\bSTANDOUT:\s*(yes|no)\b\.?", re.I)
 # A text track titled as only the signs and songs (anime releases often put one first, often as the default) carries
 # no dialogue, like a forced one.
 SIGNS_ONLY = re.compile(
@@ -1325,6 +1327,13 @@ def note_messages(c, now_playing, span, lines, frames, known=""):
         "description give them; otherwise describe people by how they look. Only what this stretch shows: never what "
         "it means for later or what happens next. One to three plain sentences, under 60 words, present tense. If "
         "nothing happens (logos, credits, a black screen), say just that in a few words."
+        + (
+            "\n\nLast, on a line of its own: STANDOUT: yes, if this stretch has a moment people watching together "
+            "would turn to each other about (a breathtaking fight or stunt, a shock, a kiss, a big reveal, a death); "
+            "otherwise STANDOUT: no."
+            if frames
+            else ""
+        )
     )
     system = (
         "You keep short, factual notes on a film or an episode as it is watched, a stretch at a time, so the people "
@@ -1535,7 +1544,7 @@ def _title(now_playing):
     return viewing.label(now_playing)
 
 
-def prompt(c, now_playing, lines, trigger, said, reach_text, story=""):
+def prompt(c, now_playing, lines, trigger, said, reach_text, story="", seen=""):
     """The small request: who she is, what is on, what was just said, and the rule that silence is fine."""
     title = _title(now_playing)
     heard = "\n".join(
@@ -1563,14 +1572,21 @@ def prompt(c, now_playing, lines, trigger, said, reach_text, story=""):
         )
         + (f". About it: {synopsis[:300]}" if synopsis else "")
         + (f"\n\nWhat you have watched so far (your notes):\n{story}" if story else "")
-        + f"\n\nJust said (oldest first; >> is the line that was just spoken"
-        + (f", {trigger_kind(trigger)}" if trigger else "")
-        + f"):\n{heard}\n\n"
-        f"What you have said so far tonight: {before}.\n"
+        + (
+            f"\n\nWhat you just saw on screen (your note on the last stretch): {seen}"
+            if seen
+            else ""
+        )
+        + (
+            f"\n\nJust said (oldest first; >> is the line that was just spoken, {trigger_kind(trigger)}):\n{heard}"
+            if trigger
+            else (f"\n\nJust said (oldest first):\n{heard}" if heard else "")
+        )
+        + f"\n\nWhat you have said so far tonight: {before}.\n"
         f"It would reach {c.human} {reach_text}.\n\n"
-        "Would you say something right now, as yourself, about what was just said? Only if you really would: "
-        "most lines pass without a word. Never describe or guess what happens next; you only know what has been "
-        "said up to this line. Keep it short and in your own voice (one line, "
+        f"Would you say something right now, as yourself, about {'what you just saw' if seen else 'what was just said'}? "
+        "Only if you really would: most moments pass without a word. Never describe or guess what happens next; you "
+        "only know what has happened up to now. Keep it short and in your own voice (one line, "
         f"up to {SAY_CHARS} characters).\n"
         'Answer only JSON: {"say": "...", "buzz": "tap" | "message" | "nudge"} '
         "(tap: a light touch; message: an ordinary note; nudge: playful, an elbow in the ribs), "
@@ -1823,6 +1839,9 @@ class Follower:
         self.note_from = None  # where the stretch being watched for the next note began
         self.note_job = None
         self.note_asap = False  # her reply asked for a note on the stretch so far
+        self.seen_moment = (
+            None  # a standout moment a note saw, for the follower to consider
+        )
         self.item = None  # the title being followed: (kind, server address, key)
         self.view = c  # the companion as seen from the server that title is on
         self.track = Track([])
@@ -1911,6 +1930,9 @@ class Follower:
             self._write_scene(at)
         if fresh:
             self._consider(fresh, at)
+        moment, self.seen_moment = self.seen_moment, None
+        if moment and self.head.state == "playing":
+            self._consider_seen(moment, at, position)
         seeing = self.story is not None and sight_on(self.c)
         return (
             1.0
@@ -2036,7 +2058,7 @@ class Follower:
             return
         if self.note_job is not None and self.note_job.is_alive():
             return  # the last note is still being written: this stretch grows until it is done
-        self.note_asap = False
+        asked, self.note_asap = self.note_asap and watched < BEAT_MS, False
         span = (self.note_from, position)
         self.note_from = position
         if self.story.covered(*span) or not self._together_ok(self.now):
@@ -2046,7 +2068,7 @@ class Follower:
         # a shorter stretch (asked for mid-film) gets fewer glimpses, and its note comes sooner
         count = round(BEAT_FRAMES * (span[1] - span[0]) / BEAT_MS)
         count = max(3, min(BEAT_FRAMES, count))
-        args = (self.view, span, lines, dict(self.now), self.story, video, count)
+        args = (self.view, span, lines, dict(self.now), self.story, video, count, asked)
         if not self.threaded:
             self._note(*args)
             return
@@ -2068,7 +2090,17 @@ class Follower:
         except (AttributeError, TypeError, ValueError):
             return False
 
-    def _note(self, view, span, lines, now_playing, story, video, count=BEAT_FRAMES):
+    def _note(
+        self,
+        view,
+        span,
+        lines,
+        now_playing,
+        story,
+        video,
+        count=BEAT_FRAMES,
+        asked=False,
+    ):
         """One stretch's note, and a fold of the oldest notes when it is time. A failure is a stretch without a note,
         never a stopped follower; the glimpses are deleted as soon as the note is written.
         """
@@ -2084,15 +2116,14 @@ class Follower:
             note = ""
             known = story.known(span[0])
             # With pictures first; refused or unanswered, once more from the dialogue alone.
+            standout = False
             for glimpses in [frames, []] if frames and lines else [frames]:
                 try:
-                    note = clean_note(
-                        self.see(
-                            self.c,
-                            note_messages(
-                                self.c, now_playing, span, lines, glimpses, known
-                            ),
-                        )
+                    raw = self.see(
+                        self.c,
+                        note_messages(
+                            self.c, now_playing, span, lines, glimpses, known
+                        ),
                     )
                 except Exception as exc:  # noqa: BLE001 -- a stretch without a note
                     _log(
@@ -2103,12 +2134,23 @@ class Follower:
                             "error": f"note: {exc}"[:200],
                         },
                     )
-                    note = ""
+                    raw = ""
+                standout = bool(glimpses) and any(
+                    m.group(1).lower() == "yes" for m in STANDOUT.finditer(raw or "")
+                )
+                note = clean_note(STANDOUT.sub("", raw or ""))
                 if note:
                     break
             if not note:
                 return
             story.add(span[0], span[1], note, len(frames), len(lines))
+            if standout and not asked:
+                # handed to the follower's own loop, which keeps the pace
+                self.seen_moment = {
+                    "key": now_playing.get("key"),
+                    "to": span[1],
+                    "text": note,
+                }
             self._fold(story, now_playing)
         finally:
             if folder is not None:
@@ -2197,10 +2239,7 @@ class Follower:
         if points > self.loudest[0]:
             self.loudest = (points, cue)
         since = (at - self.last_said_at) if self.last_said_at else None
-        if since is not None and since < pace["gap_s"]:
-            return
-        hour_ago = [row for row in self.said if at - row["clock"] < 3600]
-        if len(hour_ago) >= pace["per_hour"]:
+        if not self._room_to_speak(pace, at):
             return
         # A long quiet stretch: the newest line is enough to ask about, if anything has been said worth a word.
         lull = (
@@ -2213,9 +2252,45 @@ class Follower:
                 return
             cue = fresh[-1]
         self.loudest = (0, None)
+        self._say(at, cue=cue)
+
+    def _room_to_speak(self, pace, at):
+        """The pace allows a word now: the gap since the last, and the ceiling per hour."""
+        since = (at - self.last_said_at) if self.last_said_at else None
+        if since is not None and since < pace["gap_s"]:
+            return False
+        return (
+            len([row for row in self.said if at - row["clock"] < 3600])
+            < pace["per_hour"]
+        )
+
+    def _consider_seen(self, moment, at, position):
+        """A note said its stretch had a standout moment on screen (a fight, a stunt, a kiss): asked about at the same
+        pace as a line that lands, while it is still recent. Not in the opening or the credits.
+        """
+        mode, pace = self.pace()
+        if not pace or not self._together_ok(self.now):
+            return
+        if moment.get("key") != (self.now or {}).get("key"):
+            return
+        length = self.now.get("length_ms")
+        if moment["to"] < OPENING_MS or (length and moment["to"] > length - CLOSING_MS):
+            return
+        if position - moment["to"] > SEEN_RECENT_MS or not self._room_to_speak(
+            pace, at
+        ):
+            return
+        self.loudest = (0, None)
+        self._say(at, seen=moment)
+
+    def _say(self, at, cue=None, seen=None):
+        """Ask her, in a small call, whether she would say something right now (about the line `cue`, or what she
+        just saw, `seen`), and deliver it where it reaches the human."""
+        until = cue.end if cue is not None else seen["to"]
+        about = cue.text if cue is not None else "(on screen) " + seen["text"]
         chosen = targets(self.c, self.now)
-        lines = self.track.window(cue.end)
-        story = self.story.known(cue.end) if self.story else ""
+        lines = self.track.window(until)
+        story = self.story.known(until) if self.story else ""
         try:
             content, model = self.speak(
                 self.c,
@@ -2227,6 +2302,7 @@ class Follower:
                     self.said,
                     reach_text(self.c, chosen),
                     story=story,
+                    seen=seen["text"] if seen else "",
                 ),
             )
         except (
@@ -2246,8 +2322,8 @@ class Follower:
                 {
                     "event": "silent",
                     "title": _title(self.now),
-                    "position_ms": cue.end,
-                    "line": cue.text[:200],
+                    "position_ms": until,
+                    "line": about[:200],
                 },
             )
             return
@@ -2257,8 +2333,8 @@ class Follower:
             "title": _title(self.now),
             "server": self.now["server"],
             "key": self.now["key"],
-            "position_ms": cue.end,
-            "line": cue.text[:200],
+            "position_ms": until,
+            "line": about[:200],
             "said": reply["say"],
             "buzz": reply["buzz"],
             "reached": reached,
