@@ -107,6 +107,7 @@ SEEN_RECENT_MS = 240_000  # a standout moment on screen is still worth a word th
 STANDOUT = re.compile(r"\bSTANDOUT:\s*(yes|no)\b\.?", re.I)
 # A text track titled as only the signs and songs (anime releases often put one first, often as the default) carries
 # no dialogue, like a forced one.
+PERSONAL_GUIDS = ("local://", "com.plexapp.agents.none")  # Plex's Personal Media agents
 SIGNS_ONLY = re.compile(
     r"\b(signs?|songs?|forced|karaoke|lyrics|commentary|op\s*/\s*ed)\b", re.I
 )
@@ -638,7 +639,10 @@ def dialogue(c, now_playing):
                 }
             )
         kbps = int(media.get("bitrate") or 0)
-        if part.get("key"):
+        # Never glimpses of personal media (an Other Videos library: home videos, family footage), which Plex lists
+        # as films. Jellyfin's home videos are another type, never followed at all.
+        personal = str(rows[0].get("guid") or "").startswith(PERSONAL_GUIDS)
+        if part.get("key") and not personal:
             plan["video"] = {"path": part["key"], "kbps": kbps}
         audio = _audio(
             [

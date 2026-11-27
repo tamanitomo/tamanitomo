@@ -890,6 +890,18 @@ def test_plex_embedded_subtitles_say_why_they_cannot_be_followed(companion, serv
         {"streamType": 3, "id": 9, "codec": "srt", "languageCode": "eng"}]}]}]}]}}  # fmt: skip
     raw, why = wa.subtitles(c, {**playing_at(0, key="78"), "server": "plex"})
     assert raw is None and "inside the video file" in why
+    Fake.routes["/library/metadata/78"]["MediaContainer"]["Metadata"][0]["Media"][0][
+        "Part"
+    ][0]["key"] = "/p/1/f.mkv"
+    plan = wa.dialogue(c, {**playing_at(0, key="78"), "server": "plex"})
+    assert plan["video"]["path"] == "/p/1/f.mkv"  # a film: it can be seen
+    Fake.routes["/library/metadata/78"]["MediaContainer"]["Metadata"][0][
+        "guid"
+    ] = "local://4411"
+    assert (
+        wa.dialogue(c, {**playing_at(0, key="78"), "server": "plex"}).get("video")
+        is None
+    )  # home videos: never
 
 
 def test_jellyfin_playhead_subtitles_and_the_tv_screen(companion, server):

@@ -1,3 +1,9 @@
+## 3.42.4 — Sight never looks at home videos (2026-11-27)
+
+- Plex lists the items of an Other Videos library (home videos, family footage, the Personal Media agent) as
+  films, so with sight on their frames would have gone to the model with each note. They are never glimpsed now;
+  their dialogue is followed as before. Jellyfin's home videos are a type of their own and were never followed.
+
 ## 3.42.3 — Background calls keep a record of their tokens (2026-11-27)
 
 - The kit's own model calls (watching together: notes, glimpses, her reactions; the local pulse and reflection;
