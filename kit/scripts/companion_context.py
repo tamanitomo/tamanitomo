@@ -1223,6 +1223,20 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
         ):  # noqa: BLE001 -- an optional section never costs her the reply
             pass
 
+    # Around them (companion_surroundings): the sound around them over the last half hour, from a wearable's
+    # around.json (microphone level only). Nothing unless a device read it in the last 20 minutes.
+    if "surroundings" in (c.sensors or []):
+        try:
+            import companion_surroundings
+
+            line, _data = companion_surroundings.render(c, now)
+            if line:
+                parts.append((4, "[Around them] " + line))
+        except (
+            Exception
+        ):  # noqa: BLE001 -- an optional section never costs her the reply
+            pass
+
     # Their day in motion (companion_activity): today's steps from a wearable's steps.json, against their
     # usual by this hour. Nothing unless a device counted in the last 45 minutes, today.
     if "activity" in (c.sensors or []):
@@ -1314,6 +1328,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
                 "plans",
                 "sleep",
                 "activity",
+                "surroundings",
             ):  # each has its own section
                 continue
             t = read(p, 1000).strip()

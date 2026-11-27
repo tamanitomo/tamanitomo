@@ -1,3 +1,13 @@
+## 3.38.0 — The sound around them (2026-11-27)
+
+- **A new sense, `surroundings`: the sound around them, from a wearable's microphone level only.** A device that
+  listens for its wake word may write `<soul>/ambient/around.json` (`checked_at`, `state` over the last half hour:
+  quiet, some sound, lively or noisy, `since`, optional `lively_pct`/`floor_db`, `source`): numbers and states,
+  no audio, no words. With the sense on and a fresh reading (20 minutes), her context gains `[Around them]`: quiet,
+  some sound on and off, lively (voices, music or a film, people perhaps) or somewhere loud and steady (a car, a
+  crowd, a machine), and since when; the line says nothing was recorded and that it is hers to wonder about or ask,
+  never to assume what it is. Never a reason to message; no model call. Settings gains "The sound around you".
+
 ## 3.37.0 — Their day in motion (2026-11-27)
 
 - **A new sense, `activity`: their steps today, against their usual.** Any watch or wearable may write

@@ -575,6 +575,13 @@ def activity(c, now):
     return companion_activity.render(c, now)
 
 
+def surroundings(c, now):
+    """The sound around them, from a wearable's ambient/around.json: quiet, lively, a loud place, since when."""
+    import companion_surroundings
+
+    return companion_surroundings.render(c, now)
+
+
 def onthisday(c, now):
     """What the two of them had on this date a month, a season, a year or years ago."""
     import companion_onthisday
@@ -749,6 +756,13 @@ REGISTRY = {
         "on their feet today and, once the device knows their usual, whether it is a busy day or a quiet one. For "
         "noticing the way a partner would, never a goal or a lecture, and never a reason to message. Counts only; "
         "silent without a fresh count from today.",
+    },
+    "surroundings": {
+        "fn": "surroundings",
+        "needs": "a wearable that writes ambient/around.json",
+        "blurb": "The sound around them, from a wearable's microphone level only (no audio is kept or sent): quiet, some "
+        "sound, lively (voices, music, a film) or a loud steady place, and since when. Hers to wonder about or ask, "
+        "never to assume what it is, and never a reason to message.",
     },
     "viewing": {
         "fn": "viewing",
