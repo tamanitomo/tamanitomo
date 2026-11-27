@@ -40,11 +40,63 @@ def _tz(c):
         return ZoneInfo("UTC")
 
 
+STAY_UP_MINUTES = (
+    30  # he wrote to her this recently: he is still with her, and bedtime can wait
+)
+LAST_BEDTIME_HOUR = (
+    4  # the wind-down's last chance is the slot before four in the morning
+)
+
+
+def winddown_wait(c, now):
+    """Why tonight's wind-down should not run now ("" when it should): she has already gone to bed, or the human is
+    still with her (wrote within STAY_UP_MINUTES) and it is not yet the last slot. An empty pre-read skips the run.
+    """
+    import companion_sleep
+
+    if companion_sleep.status(c, now).get("asleep"):
+        return "already asleep"
+    if not getattr(c, "stay_up", True):
+        return ""
+    local = now.astimezone(_tz(c))
+    last_slot = local.hour == LAST_BEDTIME_HOUR - 1
+    try:
+        import companion_dispatch
+
+        here = companion_dispatch.recently_active(c, now, minutes=STAY_UP_MINUTES)
+    except Exception:  # noqa: BLE001 -- unknown: bedtime as usual
+        here = False
+    return "he is still here" if here and not last_slot else ""
+
+
+def late_bedtime_note(c, now):
+    """After staying up with him: sleep in, so a late night costs her nothing tomorrow."""
+    local = now.astimezone(_tz(c))
+    try:
+        start = dt.datetime.combine(
+            local.date(), dt.time.fromisoformat(c.quiet_start), local.tzinfo
+        )
+    except (ValueError, TypeError):
+        return ""
+    if start > local:
+        start -= dt.timedelta(days=1)
+    late = (local - start).total_seconds() / 60
+    if late < 45 or late > 10 * 60:
+        return ""
+    wake = (local + dt.timedelta(hours=8)).strftime("%H:%M")
+    return (
+        f"[You are going to bed later than usual (your quiet hours began at {c.quiet_start}): you stayed up with "
+        f"{c.human}. Sleep in: declare your night until about {wake}, not your usual morning.]"
+    )
+
+
 def preread(c, now=None, job=None):
     import companion_active
     import companion_presence
 
     now = now or dt.datetime.now(_tz(c))
+    if job == "winddown" and winddown_wait(c, now):
+        return ""  # an empty pre-read: Hermes skips this run without calling her model
     out = [
         "[Pre-read — assembled from your own records before this run. Everything below is already",
         " read; do not spend tool calls fetching it again. Read a source only to go deeper.]",
@@ -52,6 +104,10 @@ def preread(c, now=None, job=None):
     ]
     out.append(companion_active.build(c, now).strip())
     out.append("")
+    if job == "winddown":
+        note = late_bedtime_note(c, now)
+        if note:
+            out += [note, ""]
     import companion_story
 
     places_block = companion_story.scheduled(c, now=now)

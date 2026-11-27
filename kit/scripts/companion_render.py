@@ -101,6 +101,21 @@ def cron_at(hhmm, offset=0):
     return f"{minute%60} {minute//60} * * *"
 
 
+def cron_bedtimes(hhmm, offset=-20, until=4):
+    """The wind-down's chances to run: at HH:MM shifted by `offset`, then every hour at the same minute until `until`
+    o'clock. Its pre-read skips each one while the human is still with her, so her bedtime follows theirs.
+    """
+    first = cron_at(hhmm, offset)
+    minute, hour = (int(x) for x in first.split()[:2])
+    hours, h = [], hour
+    while True:
+        hours.append(h)
+        if h == until - 1 or len(hours) >= 12:
+            break
+        h = (h + 1) % 24
+    return f"{minute} {','.join(str(x) for x in hours)} * * *"
+
+
 def cron_window(hhmm, before=3, after=6):
     """Every quarter hour from `before` hours ahead of HH:MM to `after` hours past it.
 
@@ -319,7 +334,11 @@ def mapping_for(
         "WINDOW_TIMES": (
             ", ".join(c.autonomy_windows) if c.autonomy_windows else "none scheduled"
         ),
-        "WINDDOWN_CRON": cron_at(c.quiet_start, offset=-20),
+        "WINDDOWN_CRON": (
+            cron_bedtimes(c.quiet_start, offset=-20)
+            if getattr(c, "stay_up", True)
+            else cron_at(c.quiet_start, offset=-20)
+        ),
         "QUIET": (
             f"Do not contact {{{{HUMAN}}}} between {c.quiet_start} and {c.quiet_end} "
             f"({c.timezone}). Anything that arises in those hours waits until after {c.quiet_end}, "

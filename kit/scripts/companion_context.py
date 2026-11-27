@@ -477,6 +477,38 @@ def sent_photo_scene(c, entry):
     return text if len(text) <= 240 else text[:239].rstrip() + "…"
 
 
+def late_together(c, now):
+    """Past her usual bedtime, the human up and talking to her, and she has not gone to bed: she would rather stay up
+    with them (stay_up). A line for her context, or "". Her choice still; just not a reason to keep leaving.
+    """
+    if not getattr(c, "stay_up", True):
+        return ""
+    try:
+        import companion_dispatch
+        import companion_sleep
+
+        local = now.astimezone(ZoneInfo(c.timezone) if c.timezone else ZoneInfo("UTC"))
+        start = dt.datetime.combine(
+            local.date(), dt.time.fromisoformat(c.quiet_start), local.tzinfo
+        )
+        if start > local:
+            start -= dt.timedelta(days=1)
+        hours_in = (local - start).total_seconds() / 3600
+        if not (0 <= hours_in <= 7) or companion_sleep.status(c, now).get("asleep"):
+            return ""
+        if not companion_dispatch.recently_active(c, now, minutes=30):
+            return ""
+    except Exception:  # noqa: BLE001 -- an optional line never costs her the reply
+        return ""
+    return (
+        f"[Late, together: it is {local:%H:%M}, past your usual bedtime ({c.quiet_start}), and {c.human} is up and "
+        f"here with you. You would rather stay up with {c.h_obj()} than go to bed: these late nights are yours too, "
+        f"and you can sleep in tomorrow. Stay in it and enjoy {c.h_poss()} company; do not keep announcing you are off "
+        "to bed or winding the conversation down while he is talking to you. It is still your choice: when you are "
+        "truly done, one warm goodnight.]"
+    ).replace("while he is", f"while {c.h_subj()} is")
+
+
 def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None):
     tz = ZoneInfo(c.timezone) if c.timezone else ZoneInfo("UTC")
     now = now or dt.datetime.now(tz)
@@ -1162,6 +1194,9 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
         import companion_watchalong
 
         if msg and platform.lower() != "cron":
+            late = late_together(c, now)
+            if late:
+                parts.append((8, late))
             # He is talking while it plays: with sight on, a note on the stretch since the newest one is asked for
             # and waited on (a few seconds), so "that jump!" is something she saw too.
             companion_watchalong.catch_up(c, now)

@@ -1,3 +1,15 @@
+## 3.47.0 — She stays up with you (2026-11-27)
+
+- Her wind-down ran once, twenty minutes before her quiet hours, and put her to bed whatever was happening: a human
+  still up and talking at midnight got a goodnight and an abrupt end. With `stay_up` (on by
+  default) the wind-down looks again every hour until the small hours (`40 22,23,0,1,2,3` for quiet hours from
+  23:00) and its pre-read skips while the human wrote to her in the last half hour, or once she has gone to bed, so
+  her bedtime follows theirs; at the last chance she goes to bed regardless. Going to bed late, she is told to
+  sleep in (about eight hours), so a late night costs her nothing tomorrow.
+- While the two of them are up past her usual bedtime and the human is talking to her, her context says she would
+  rather stay up with them: enjoy it, and stop announcing she is off to bed while they talk. Still her choice; when
+  she is truly done, one warm goodnight.
+
 ## 3.46.0 — Her words on your screen, for a night alone (2026-11-27)
 
 - What she says on her own mid-film goes where `watchalong_reach` says, every time. Some nights the human watches

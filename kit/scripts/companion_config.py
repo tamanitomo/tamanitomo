@@ -358,6 +358,10 @@ class Companion:
     # sleep window is a description of a person's night, not a gate that should
     # ignore them being visibly awake.
     sleep_grace_minutes: int = 45
+    # Her bedtime gives way to the human's company: the wind-down that puts her to bed looks again every hour until
+    # the small hours while they are still talking to her, so she goes to bed after they do and sleeps in after a
+    # late night. Off: she goes to bed at the start of her quiet hours, as before.
+    stay_up: bool = True
     # Per-content-type permission for unprompted sends: yes | ask | no.
     # "ask" means the companion may offer, never attach unasked.
     content_permissions: dict = dataclasses.field(default_factory=dict)
@@ -633,6 +637,8 @@ class Companion:
             or not 0 <= self.sleep_grace_minutes <= 240
         ):
             raise ValueError("sleep_grace_minutes must be between 0 and 240")
+        if not isinstance(self.stay_up, bool):
+            raise ValueError("stay_up must be true or false")
         if not isinstance(self.adaptive_quiet, bool):
             raise ValueError("adaptive_quiet must be true or false")
         if not isinstance(self.content_permissions, dict):
