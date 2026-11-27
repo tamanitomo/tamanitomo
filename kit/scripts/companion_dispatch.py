@@ -199,6 +199,7 @@ def deliver(c, entry):
     """Hand it to Hermes exactly once. Returns the outcome record (see classify()).
     A local check that stops it BEFORE Hermes is called is a definite `failed`."""
     body = entry["body"]
+    private = False
     if entry.get("media_path"):
         if not pathlib.Path(entry["media_path"]).exists():
             return {
@@ -218,13 +219,33 @@ def deliver(c, entry):
                     "detail": "image held: pre-delivery review did not pass; inspect it in Photos",
                 }
         if entry.get("content") == "image":
-            worn = wearable_photo(c, entry)
+            private = private_photo(entry["media_path"])
+            worn = None if private else wearable_photo(c, entry)
             if worn:
                 return worn
         body = f"MEDIA:{entry['media_path']}\n{body}"
-    if (entry.get("target") or "") == "watch":
+    target = entry.get("target") or "telegram"
+    if private and target == "watch":
+        target = "telegram"  # an intimate photo: the chat only, never a device
+    if target == "watch":
         return device_send_result(c, entry)
-    return hermes_send_result(c, body, entry.get("target") or "telegram")
+    return hermes_send_result(c, body, target)
+
+
+def private_photo(path):
+    """An intimate render, or one the scanner rated adult or was unsure about: the chat only, never what they wear or a
+    watch (anyone nearby can see a wearable's screen). Unreadable metadata counts as private: the chat is always safe.
+    """
+    try:
+        import companion_media_review as review
+
+        meta = review.metadata(pathlib.Path(path))
+    except Exception:  # noqa: BLE001
+        return True
+    if meta.get("intimate") or meta.get("rating") == "nsfw":
+        return True
+    # "unknown" is also what an image never scanned reads as; only a scan that looked and was unsure counts
+    return meta.get("rating") == "unknown" and bool(meta.get("review"))
 
 
 def wearable_photo(c, entry):

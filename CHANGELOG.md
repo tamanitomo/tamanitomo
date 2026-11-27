@@ -1,3 +1,12 @@
+## 3.50.0 — Some photos are for the chat only (2026-11-27)
+
+- **An intimate photo goes to the chat, and nowhere else.** A photo rendered intimately, or one the scanner rated
+  adult (or looked at and was unsure about), never goes to what they wear or to a watch, whatever its target: anyone
+  nearby can see a wearable's screen. Every render now records whether it was intimate, beside its prompt.
+- **A render someone is waiting for says so.** An intimate render (asked for in the middle of an exchange) adds
+  `extra_data.tamanitomo.waiting` to its ComfyUI prompt, which ComfyUI ignores. A switch in front of several machines
+  can then keep it off the slowest one, while an everyday photo, which nobody waits for, may take its time.
+
 ## 3.49.1 — Not while you are talking (2026-11-27)
 
 - **Nothing unprompted interrupts a private stretch.** While an off-the-record stretch is open (no end yet, and

@@ -290,3 +290,20 @@ class UndressedPhotoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WaitingRenderTests(unittest.TestCase):
+    """A render someone is waiting for (an intimate one, mid-exchange) says so to ComfyUI in extra_data, so a switch
+    in front of several machines can keep it off the slowest; an everyday one is a plain prompt.
+    """
+
+    def test_an_everyday_render_is_a_plain_prompt(self):
+        self.assertEqual(
+            media.prompt_payload({"1": {}}, "c1"),
+            {"prompt": {"1": {}}, "client_id": "c1"},
+        )
+
+    def test_a_waited_for_render_says_so(self):
+        body = media.prompt_payload({"1": {}}, "c1", waiting=True)
+        self.assertEqual(body["extra_data"], {"tamanitomo": {"waiting": True}})
+        self.assertEqual((body["prompt"], body["client_id"]), ({"1": {}}, "c1"))

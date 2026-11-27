@@ -1157,6 +1157,55 @@ class WearablePhotoTests(OutboxFixture):
                                   "photo": str(self.photo)}])  # fmt: skip
         self.assertEqual(chat, [])
 
+    def test_an_intimate_photo_goes_to_the_chat_only(self):
+        import companion_media_review as review
+
+        self.c.wearable_photos = True
+        review.write_metadata(self.photo, {"intimate": True})
+        out, asked, chat = self.deliver(took=True)
+        self.assertEqual(asked, [])  # worn and online, and still never the wearable
+        self.assertEqual(len(chat), 1)
+        self.assertTrue(chat[0].startswith(f"MEDIA:{self.photo}\n"))
+
+    def test_a_photo_the_scanner_rated_adult_or_unsure_goes_to_the_chat_only(self):
+        import companion_media_review as review
+
+        self.c.wearable_photos = True
+        for rating in (
+            "nsfw",
+            "unknown",
+        ):  # as the scanner writes them: a rating and its review
+            review.write_metadata(
+                self.photo, {"rating": rating, "review": {"status": "held"}}
+            )
+            out, asked, chat = self.deliver(took=True)
+            self.assertEqual((asked, len(chat)), ([], 1), rating)
+        review.write_metadata(self.photo, {"rating": "safe"})
+        out, asked, chat = self.deliver(took=True)
+        self.assertEqual(
+            (len(asked), chat), (1, [])
+        )  # a safe one may still go to the wearable
+
+    def test_queued_for_the_watch_an_intimate_photo_goes_to_the_chat(self):
+        import companion_dispatch as dispatch
+        import companion_media_review as review
+
+        review.write_metadata(self.photo, {"intimate": True})
+        sent = []
+        with (
+            patch("companion_media_review.ensure_delivery", lambda *a, **k: None),
+            patch.object(
+                dispatch, "device_send_result", side_effect=AssertionError("a device")
+            ),
+            patch.object(
+                dispatch,
+                "hermes_send_result",
+                lambda c, body, target: sent.append(target) or {"outcome": "sent"},
+            ),
+        ):
+            dispatch.deliver(self.c, {**self.entry, "target": "watch"})
+        self.assertEqual(sent, ["telegram"])
+
     def test_not_worn_or_not_online_it_goes_to_the_chat(self):
         self.c.wearable_photos = True
         out, asked, chat = self.deliver(took=False)

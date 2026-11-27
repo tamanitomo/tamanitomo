@@ -1126,6 +1126,16 @@ def prune_scratch(c, now=None, max_age_hours=6):
     return removed
 
 
+def prompt_payload(graph, client_id, waiting=False):
+    """ComfyUI's /prompt body. A render someone is waiting for (an intimate one, in the middle of an exchange) says so in
+    extra_data, which ComfyUI ignores: a switch in front of several machines can then keep it off the slowest one.
+    """
+    body = {"prompt": graph, "client_id": client_id}
+    if waiting:
+        body["extra_data"] = {"tamanitomo": {"waiting": True}}
+    return body
+
+
 def _comfy_progress(base, client_id, ident, report):
     """Follow a ComfyUI render step by step, for as long as it will tell us.
 
@@ -1292,7 +1302,7 @@ def _generate(
             graph[str(node)]["inputs"][field] = uploaded["name"]
         client_id = uuid.uuid4().hex
         queued = request_json(
-            base + "/prompt", {"prompt": graph, "client_id": client_id}
+            base + "/prompt", prompt_payload(graph, client_id, result["intimate"])
         )
         if queued.get("node_errors"):
             raise ValueError(
@@ -1463,6 +1473,7 @@ def _generate(
                 "parts": result["parts"],
                 "preset": p["name"],
                 "seed": result["seed"],
+                "intimate": bool(result["intimate"]),
             },
             indent=2,
         ),
@@ -1491,6 +1502,8 @@ def _generate(
             "rendered_with": generation,
             "active_prompt_type": active_type,
             "prompts": result["prompts"],
+            # an intimate render goes to the chat only, never to what they wear (companion_dispatch.private_photo)
+            "intimate": bool(result["intimate"]),
         },
     )
     if review.preferences(c)["review_before_delivery"]:
