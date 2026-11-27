@@ -512,6 +512,29 @@ def test_jellyfin_playhead_subtitles_and_the_tv_screen(companion, server):
     assert post["body"] == {"Header": "Nova", "Text": "aww, same", "TimeoutMs": 9000}
 
 
+def test_what_lands_tuned_on_real_subtitles():
+    # nominations cost one of her few slots an hour (and a model call): lines like these, from real films, are
+    # moments or are not
+    class Cue:
+        def __init__(self, text):
+            self.text, self.end, self.start = text, 30 * 60_000, 30 * 60_000 - 2000
+
+    def lands(text):
+        return (
+            wa.score(Cue(text), 30 * 60_000, None)[0]
+            >= wa.PACE["occasional"]["threshold"]
+        )
+
+    for moment in ("I'll always love you, no matter what.", "I love you, Dad.", "Don't leave me!", "Please don't go.",
+                   "Don't leave me, Sam.", "Promise me you'll come back.", "I won't leave you.", "Will you marry me?",
+                   "No matter what happens, I'm here."):  # fmt: skip
+        assert lands(moment), moment
+    for not_one in ("You don't go anywhere near the station.", "That's thirty planes that don't go down.",
+                    "Don't leave me hanging.", "It'll be fun. I promise.", "Every day, no matter what the weather.",
+                    "Beautiful kill, Spike.", "You and him don't go everywhere together?"):  # fmt: skip
+        assert not lands(not_one), not_one
+
+
 def test_subtitles_in_other_languages_are_never_followed():
     # a real release: its English tracks are pictures (PGS), its text tracks Arabic, Bulgarian, Chinese...
     def track(ident, lang, text=True, forced=False, hi=False):

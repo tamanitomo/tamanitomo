@@ -100,12 +100,37 @@ LANDS = [
     (re.compile(r"\bi love (you|u)\b", re.I), 6, "a confession"),
     (re.compile(r"\blove (you|u)\b", re.I), 3, "love"),
     (re.compile(r"\b(i'?ll|i will|i'?m going to) always\b", re.I), 4, "a promise"),
-    (re.compile(r"\bno matter what\b", re.I), 4, "a promise"),
+    # "no matter what happens", not "no matter what the weather" (tuned on real subtitles, 2026-11-27)
+    (
+        re.compile(r"\bno matter what\b(?!\s+(?:the|time|day|it costs)\b)", re.I),
+        4,
+        "a promise",
+    ),
     (re.compile(r"\b(marry me|will you marry)\b", re.I), 7, "a proposal"),
-    (re.compile(r"\b(promise me|i promise)\b", re.I), 4, "a promise"),
+    (re.compile(r"\bpromise me\b", re.I), 4, "a promise"),
+    (
+        re.compile(r"\bi promise\b", re.I),
+        3,
+        "a promise",
+    ),  # often casual: "it'll be fun, I promise"
+    (
+        re.compile(
+            r"\b(i won'?t|i'?ll never|i will never) (leave|forget|let (you|go))\b", re.I
+        ),
+        4,
+        "a promise",
+    ),
     (re.compile(r"\b(i'?m|i am) (so |really )?sorry\b", re.I), 3, "an apology"),
     (re.compile(r"\b(goodbye|farewell)\b", re.I), 3, "a goodbye"),
-    (re.compile(r"\bdon'?t (leave|go)\b", re.I), 4, "a plea"),
+    # a plea ends there: "don't leave me!", "please don't go." (not "don't go anywhere near", "don't leave me hanging")
+    (
+        re.compile(
+            r"\b(?:please,?\s+)?don'?t (?:leave(?: me| us)?|go)\b(?:,?\s*please)?\s*(?:[,.!?\u2026]|$)",
+            re.I,
+        ),
+        4,
+        "a plea",
+    ),
     (re.compile(r"\b(i )?miss(ed)? you\b", re.I), 4, "longing"),
     (re.compile(r"\bi hate you\b", re.I), 4, "a fight"),
     (re.compile(r"\b(you complete me|you'?re the one|be mine)\b", re.I), 5, "romance"),
@@ -233,18 +258,23 @@ def score(cue, position_ms, length_ms):
     if position_ms < OPENING_MS or (length_ms and position_ms > length_ms - CLOSING_MS):
         return 0, ""
     text = cue.text
-    total, kinds = 0, []
+    total, kinds, strong = 0, [], False
     if AUDIENCE.search(text):
         total += 3
         kinds.append("a reaction in the room")
+        strong = True
     for pattern, weight, kind in LANDS:
         if pattern.search(text):
             total += weight
+            strong = strong or weight >= 3
             if kind not in kinds:
                 kinds.append(kind)
     words = len(re.findall(r"[\w']+", text))
     if words < 3 and total < 5 and not AUDIENCE.search(text):
         total = min(total, 1)
+    if not strong:
+        # small words alone never add up to a moment ("beautiful kill": admiration + death)
+        total = min(total, 3)
     return total, ", ".join(kinds[:2])
 
 

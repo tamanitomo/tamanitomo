@@ -1,3 +1,13 @@
+## 3.39.2 — Fewer false moments while watching (2026-11-27)
+
+- **What lands, tuned on real subtitles.** Each line that reaches the pace's threshold spends one of her few
+  moments an hour (and a model call). Scored across eight real films, 40 lines would have asked her, and many were
+  not moments: "you don't go anywhere near...", "planes that don't go down", "don't leave me hanging", "it'll be
+  fun, I promise", "no matter what the weather", and two small words together ("beautiful kill"). Now a plea has
+  to end there ("Don't leave me!"), "I promise" alone weighs less than "promise me", "I won't leave you" is a
+  promise, "no matter what the weather" is not, and small words alone never add up to a moment. The same films
+  now ask her 29 times, every plea and promise a real one; every "I love you" still lands.
+
 ## 3.39.1 — Following the film in their language (2026-11-27)
 
 - **Watching together never follows subtitles in another language.** With nothing shown on screen, the follower
