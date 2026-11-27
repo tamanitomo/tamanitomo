@@ -9,7 +9,7 @@ const SAVED_PARTS=['quality','identity'];
 const TRANSIENT_PARTS=['scene','wardrobe','feeling','lighting','camera'];
 const formLabel=key=>key.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 /* A lane reads faster with a face on it. Unknown lanes fall back to a star. */
-const LANE_ICON={portrait:'\u{1F5BC}\uFE0F',anime:'\u{1F338}',realistic:'\u{1F4F7}',landscape:'\u{1F3D4}\uFE0F',other:'\u2728'};
+const LANE_ICON={portrait:'\u{1F5BC}\uFE0F',anime:'\u{1F338}',realistic:'\u{1F4F7}',landscape:'\u{1F3D4}\uFE0F',other:'\u2728',intimate:'\u{1F56F}\uFE0F'};
 const laneIcon=key=>LANE_ICON[key]||'\u2728';
 /* The kit stores a pronoun set, because that is what the text needs. People
    think of it as gender, so that is what the box asks for; the stored value is
@@ -1325,7 +1325,7 @@ workspaceHandlers['image-studio']=async()=>{
   const defPreset=settings.presets.find(p=>p.id===defaultId);
   const fallbackLabel=defPreset?defPreset.name:'No fallback chosen';
 
-  $('image-routes').innerHTML=d.categories.map(k=>{
+  $('image-routes').innerHTML=(d.routes||d.categories).map(k=>{
    const assigned=routeValues[k]||'';
    return `
    <label class="lane-row">

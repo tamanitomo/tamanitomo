@@ -73,6 +73,7 @@ def register(app, select, load):
             "appearance": soul or portrait.identity_block(c, use_override=False),
             "scene": scene,
             "categories": media.CATEGORIES,
+            "routes": media.ROUTES,
             "parts": media.PARTS,
             "safety_floor": list(media.SAFETY_FLOOR),
         }

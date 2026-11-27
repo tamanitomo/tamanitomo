@@ -142,6 +142,36 @@ class CompileTests(unittest.TestCase):
             parts = media.compile(self.c, draft=draft, intimate=True)["parts"]
         self.assertEqual(parts["wardrobe"], "")
 
+    def test_an_intimate_render_takes_the_intimate_route_and_an_everyday_one_does_not(
+        self,
+    ):
+        everyday = dict(DRAFT, id="everyday", category="anime")
+        close = dict(DRAFT, id="close", category="realistic", mappings={"negative": ["201", "text"]},
+                     workflow={"201": {"inputs": {"text": ""}}})  # fmt: skip
+        (self.c.home / media.CONFIG).write_text(
+            json.dumps({"version": 1, "presets": [everyday, close], "default_preset": "everyday",
+                        "routes": {"portrait": "everyday", "intimate": "close"}}),
+            encoding="utf-8",
+        )  # fmt: skip
+        self.assertEqual(
+            media.compile(self.c, category="portrait")["preset"]["id"], "everyday"
+        )
+        with patch.object(media, "intimacy_gate", return_value=(True, [])):
+            chosen = media.compile(self.c, category="portrait", intimate=True)[
+                "preset"
+            ]["id"]
+        self.assertEqual(chosen, "close")
+
+    def test_the_intimate_route_must_name_a_saved_preset(self):
+        hosted = {"id": "everyday", "name": "Everyday", "category": "anime", "provider": "hermes",
+                  "hermes_provider": "openai-codex", "parts": {}}  # fmt: skip
+        saved = {"version": 1, "presets": [hosted]}
+        media.validate(
+            {**saved, "routes": {"intimate": "everyday"}}
+        )  # a saved one: fine
+        with self.assertRaisesRegex(ValueError, "routes must reference saved presets"):
+            media.validate({**saved, "routes": {"intimate": "nobody"}})
+
     def test_a_preset_nobody_saved_is_named_with_the_ones_that_were(self):
         (self.c.home / media.CONFIG).write_text(
             json.dumps({"version": 1, "presets": [dict(DRAFT, id="studio")]}),

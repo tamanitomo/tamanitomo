@@ -21,6 +21,9 @@ from companion_platform import atomic_write, file_lock
 
 PARTS = ("quality", "identity", "wardrobe", "scene", "feeling", "lighting", "camera")
 CATEGORIES = ("portrait", "anime", "realistic", "landscape", "other")
+# Routes: a preset per category, and one for intimate renders, which may want a different look from everyday ones.
+# Unset, an intimate render follows its category as before.
+ROUTES = CATEGORIES + ("intimate",)
 CONFIG = "companion-images.json"
 
 # Negatives that hold on every render, in every lane, at every relationship
@@ -612,7 +615,7 @@ def validate(data):
             raise ValueError("CFG must be 0–50")
     routes = data.get("routes", {})
     if not isinstance(routes, dict) or any(
-        k not in CATEGORIES or v not in ids for k, v in routes.items()
+        k not in ROUTES or v not in ids for k, v in routes.items()
     ):
         raise ValueError("Category routes must reference saved presets")
     if data.get("default_preset") and data["default_preset"] not in ids:
@@ -746,6 +749,7 @@ def compile(
     else:
         ident = (
             preset_id
+            or (data.get("routes", {}).get("intimate") if intimate else "")
             or data.get("routes", {}).get(category)
             or data.get("default_preset")
         )

@@ -1,3 +1,9 @@
+## 3.51.0 — A look of their own for intimate photos (2026-11-27)
+
+- **An intimate route.** Beside one preset per category, a preset may be chosen for intimate renders (Settings,
+  Photos: the new candle row). An intimate render uses it whatever its category, so intimate photos can have a look of
+  their own. Unset, an intimate render follows its category, as before.
+
 ## 3.50.0 — Some photos are for the chat only (2026-11-27)
 
 - **An intimate photo goes to the chat, and nowhere else.** A photo rendered intimately, or one the scanner rated
