@@ -145,14 +145,6 @@ def routes(c):
     }
 
 
-def _db(c):
-    return sqlite3.connect(
-        pathlib.Path(c.home / "state.db").resolve().as_uri() + "?mode=ro",
-        uri=True,
-        timeout=2,
-    )
-
-
 def chain_tip(con, session_id, scope="1=1", params=()):
     """The newest session a compression chain has moved to, and every open link."""
     open_links = []

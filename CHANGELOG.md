@@ -1,3 +1,15 @@
+## 3.42.8 — Dead code out (2026-11-27)
+
+- A scan of the whole repository (kit, app, tools, tests, web pages, docs) for module-level names nothing refers to
+  found very little; it is gone: six functions (a lockout stub that always said no, an old hard-coded "private
+  enough" check from before intimacy became hers to decide, a delivery reconciler whose caller no longer exists, and
+  three unused helpers), the keyword sets only the old check used, and 21 constants (the wizard's unused catalog
+  lists, duplicates of the watching-together settings' allowed values, source lists and templates no code reads).
+  About 190 lines. Checked against everything outside the repository that uses the kit as well. Kept on purpose:
+  `STAGES` (an alias older imports rely on) and `HERMES_CAPS` (a reference the comment explains).
+- Not wired, so noted rather than removed: `companion_keepsake.py` (saving her creations "for" the human, with a
+  note) has no caller, tool or job; it is a feature still waiting for a way in.
+
 ## 3.42.7 — The model image reviewer has room to think (2026-11-27)
 
 - A model-based image review allowed 400 tokens for its JSON verdict; a thinking model (Claude) could spend that

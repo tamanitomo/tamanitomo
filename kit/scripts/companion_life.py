@@ -685,9 +685,6 @@ def palette(root):
     return list(rows.values())
 
 
-SEASONS = ((3, "spring"), (6, "summer"), (9, "autumn"), (12, "winter"))
-
-
 def season_of(day):
     return {
         3: "spring",
@@ -1190,22 +1187,6 @@ def record(
             f.flush()
             os.fsync(f.fileno())
     return {"written": True, "episode": episode}
-
-
-# Which session sources mean a person was actually there. Everything else is the
-# companion's own machinery talking to itself: scheduled jobs, tool runs,
-# sub-agents, and the companion-to-companion dialogues two of them hold without
-# the human present.
-HUMAN_SOURCES = (
-    "cli",
-    "tui",
-    "telegram",
-    "discord",
-    "mobile",
-    "desktop",
-    "api_server",
-    "web",
-)
 
 
 def contact(c, day=None):

@@ -31,7 +31,6 @@ import companion_config as cc
 from companion_platform import file_lock, hermes_command, is_terminal
 
 LEDGER = "outreach.jsonl"
-UNLIMITED = 0
 
 
 def _tz(c):

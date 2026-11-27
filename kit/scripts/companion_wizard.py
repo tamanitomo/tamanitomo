@@ -169,7 +169,7 @@ def say(text=""):
 
 
 # ---------------------------------------------------------------- primitives
-SKIP = SKIP_EDIT = "__skip__"  # skipped, and marked ✎ EDIT to come back to
+SKIP_EDIT = "__skip__"  # skipped, and marked ✎ EDIT to come back to
 SKIP_NONE = "__skip_none__"  # deliberately not part of this character
 PAGE = 12  # options shown per screen before paging
 
@@ -676,18 +676,6 @@ def choose(
         return SKIP_NONE
 
 
-def ask_text(prompt, default="", answers=None, key=None, note=""):
-    if answers and key in answers:
-        return str(answers[key])
-    if not _tty():
-        return default
-    if note:
-        print(C.dim("  " + note))
-    hint = C.dim(f" [Enter for {default}]") if default else ""
-    raw = input(f"{C.bold(prompt)}{hint}: ").strip()
-    return raw or default
-
-
 def confirm(prompt, answers=None, key=None, default=True):
     if answers and key in answers:
         return as_bool(answers[key])
@@ -873,16 +861,7 @@ from companion_catalog import (
 )
 from companion_render import load_personas
 
-CORE = catalog_options("core")
 MET = catalog_options("met")
-BUILD = catalog_options("build")
-HEIGHT = catalog_options("height")
-HAIR_COLOR = catalog_options("hair_color")
-HAIR_STYLE = catalog_options("hair_style")
-EYES = catalog_options("eyes")
-COMPLEXION = catalog_options("complexion")
-STYLE = catalog_options("style")
-FLIRT_SOFT = catalog_options("flirtation")
 ESSENCE = catalog_options("essence")
 LIKES = catalog_options("likes")
 BOUNDARY_BANK = {

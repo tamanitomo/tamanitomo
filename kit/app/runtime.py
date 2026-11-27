@@ -1151,18 +1151,6 @@ def messages(c, session, limit=200):
     return messages_page(c, session, limit)["messages"]
 
 
-# Sources that are the companion working, not the companion talking. The feed is
-# the conversation, so scheduled runs, sub-agents and tool calls stay out of it.
-FEED_EXCLUDED_SOURCES = (
-    "cron",
-    "subagent",
-    "tool",
-    "config-audit",
-    "local-default-audit",
-    "local-tool-proof",
-)
-
-
 def _feed_message(view, record):
     row = {
         "id": record.source_message,
@@ -1416,9 +1404,6 @@ def feed_context(c, ident):
         }
 
     return transcript.owner_evidence(c, read)
-
-
-RESUMABLE_SOURCES = ("cli", "desktop", "tui")
 
 
 def workspace_sessions_path(c):

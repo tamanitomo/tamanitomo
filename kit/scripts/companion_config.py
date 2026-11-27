@@ -1220,9 +1220,6 @@ def _slug(name: str) -> str:
 # accepts. The constructor stays strict — someone passing nonsense should hear
 # about it — but a stored config is our own past output, and refusing to read it
 # would take the agent's identity, hook and jobs down with it.
-LEGACY_PRONOUNS = ("it",)
-
-
 def migrate(kwargs: dict) -> dict:
     """Corrections applied when reading a config an older kit wrote. An
     unsupported pronoun set falls back to that field's current default rather

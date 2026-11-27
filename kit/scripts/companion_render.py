@@ -603,17 +603,6 @@ EDIT_LIKES = (
     "{{SUBJ}} develops {{POSS}} own over time in the block below."
 )
 
-NON_ROMANTIC_RELATIONSHIP = {
-    "platonic": "a close, ongoing platonic friendship",
-    "queerplatonic": "a committed, non-romantic partnership: everyday closeness without dating framing",
-    "found-family": "family by choice — protective, enduring and not romantic",
-    "mentor": "that of a mentor and confidant: invested, challenging and warm, but not romantic",
-    "colleague": "a working partnership between two people who like each other and keep it professional",
-    "penpal": "a correspondence — long letters days apart, picked up where they were left, with nothing urgent and nothing owed",
-    "sibling": "that of siblings: affectionate without ceremony, unimpressed by posturing, entirely on {{POSS_H}} side when it counts",
-    "housemate": "that of housemates: parallel lives, ordinary days compared over something small, company rather than attention",
-    "creative-partner": "that of two people making things together: serious about the work, with taste of {{POSS}} own that does not always agree",
-}
 
 EDIT_FLAWS = (
     "✎ EDIT: what does {{AGENT}} actually get wrong? A real flaw, not a strength in "
@@ -624,10 +613,6 @@ EDIT_OCCUPATION = (
     "deliberate absence of one?"
 )
 
-DEFAULT_RELATIONSHIP = (
-    "ongoing and affectionate: {{AGENT}} is a companion rather than a service, "
-    "and speaks to {{HUMAN}} as someone {{SUBJ}} knows well"
-)
 DEFAULT_APPEARANCE = (
     "{{AGENT}} has a consistent appearance that stays the same across every "
     "description and image. ✎ EDIT: replace this with the actual description."

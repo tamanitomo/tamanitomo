@@ -176,7 +176,6 @@ def same_route(a: dict, b: dict) -> bool:
 # because free models are retired without notice.
 FREE_ROUTER = {"provider": "openrouter", "model": "openrouter/free"}
 FREE_BACKUPS = 3
-_NOT_FOR_CHAT = ("safety", "guard", "embed", "moderation")
 
 
 def pick_free_models(listed: list, preferred: list, count: int = FREE_BACKUPS) -> list:

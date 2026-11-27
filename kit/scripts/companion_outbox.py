@@ -423,34 +423,6 @@ def transition(c, ident, status, attempt, run_id, expect, now=None, detail="", *
     return slf._append(path_for(c), row, dedupe_id=False, guard=guard)
 
 
-def resolve_unknown(
-    c, ident, attempt, outcome, delivery, run_id="reconciler", now=None, detail=""
-):
-    """An `unknown` outcome may be replaced only by the SAME attempt with
-    positive evidence (a message_id or an explicit platform result). Nothing is ever resent.
-    """
-    if outcome not in ("sent", "failed"):
-        raise ValueError("a late outcome is sent or failed")
-    delivery = dict(delivery or {})
-    if not (delivery.get("message_id") or delivery.get("platform_result")):
-        return {
-            "written": False,
-            "refused": "a late outcome needs evidence: a message_id or a platform result",
-        }
-    return transition(
-        c,
-        ident,
-        outcome,
-        attempt,
-        run_id,
-        "unknown",
-        now,
-        detail,
-        delivery=delivery,
-        late=True,
-    )
-
-
 def fold(c):
     """Current state of every message ever queued, oldest first."""
     latest = {}

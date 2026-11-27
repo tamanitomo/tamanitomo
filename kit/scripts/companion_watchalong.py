@@ -54,9 +54,6 @@ import uuid
 import companion_config as cc
 import companion_platform as cp
 
-MODES = ("off", "quiet", "moments", "occasional", "commentary", "auto")
-REACH = ("last", "watch", "wearable", "telegram", "screen")
-SCOPES = ("anything", "together")
 # How often she may speak up on her own, by mode: the weakest line worth asking about, the shortest gap between two
 # things she says, a ceiling per hour, and, when nothing has stood out for that long, a quieter line is enough.
 PACE = {

@@ -358,20 +358,6 @@ def record_writes(c, writes, now):
             add_room(c, payload, now)
 
 
-def name_of(c, place, room=""):
-    """'the kitchen at home', 'Larkin's Books', or '' -- for anything that shows where."""
-    if not place:
-        return ""
-    if place == OUT_ID:
-        return "out and about"
-    found = next((p for p in places(c) if p["id"] == place), None)
-    if not found:
-        return ""
-    if place == HOME_ID:
-        return f"{room} at home" if room else "home"
-    return found["name"]
-
-
 def render(c, limit=1800):
     rows = places(c)
     if not rows:

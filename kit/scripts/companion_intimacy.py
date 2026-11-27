@@ -195,58 +195,6 @@ PACE_MULTIPLIERS = {
     "quick": 1.8,
 }
 
-PRIVATE_KEYWORDS = {
-    "shower",
-    "bath",
-    "bathing",
-    "bed",
-    "bedroom",
-    "sleep",
-    "sleeping",
-    "jammies",
-    "pajamas",
-    "undies",
-    "underwear",
-    "waking up",
-    "wind down",
-    "evening wind-down",
-    "late night",
-    "private",
-    "home alone",
-    "getting dressed",
-    "changing clothes",
-    "undressed",
-}
-
-PUBLIC_KEYWORDS = {
-    "work",
-    "office",
-    "library",
-    "park",
-    "lunch",
-    "dinner with friends",
-    "shopping",
-    "walking",
-    "errands",
-    "street",
-    "gym pool",
-    "public",
-    "friends",
-    "cafe",
-    "grocery",
-}
-
-
-def is_context_private(
-    anchor_label: str = "", location: str = "", activity: str = ""
-) -> bool:
-    """Check if the context is strictly private and appropriate for intimate/NSFW media."""
-    combined = f"{anchor_label} {location} {activity}".lower()
-    if any(k in combined for k in PUBLIC_KEYWORDS):
-        return False
-    return any(k in combined for k in PRIVATE_KEYWORDS)
-
-
 # --- What a day of talking is worth -----------------------------------------
 #
 # Closeness used to be counted in days the human said *anything*. One "k" at

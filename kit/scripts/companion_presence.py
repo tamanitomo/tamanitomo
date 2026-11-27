@@ -236,9 +236,6 @@ def private_reason(state, closet=()):
 
 
 BASE_LAYERS = ("underwear",)
-# Shoes do not cover anything, so a pair of trainers must not be the reason a
-# base layer is treated as hidden.
-COVERS_NOTHING = ("footwear",)
 
 
 def visible_outfit(state, closet=()):

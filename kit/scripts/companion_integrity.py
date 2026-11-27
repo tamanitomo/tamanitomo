@@ -23,10 +23,6 @@ LOCKED_FIELDS = (
     "relationship_pace",
     "explicit",
 )
-LOCKOUT_MESSAGE = (
-    "Relationship settings were modified outside the platform. Companion-Kit records "
-    "and respects relationship boundaries established with your companion."
-)
 
 
 def compute_checksum(locked_settings: Dict[str, Any]) -> str:
@@ -170,7 +166,3 @@ def revoke_nsfw(c) -> Dict[str, Any]:
 
 def is_nsfw_revoked(c) -> bool:
     return (c.home / ".nsfw-revoked.json").exists()
-
-
-def is_locked_out(c) -> bool:
-    return False
