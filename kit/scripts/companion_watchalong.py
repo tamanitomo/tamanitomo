@@ -99,6 +99,7 @@ NOTE_STALE_MS = 25_000
 NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
+CAST_MAX = 14  # characters named to the note-taker, main cast first
 TAIL_MIN_MS = 30_000  # the stretch it stopped in is noted when at least this long
 # Room for a thinking model: its thinking counts against max_tokens, and at 200 her chat model (Claude Sonnet, effort
 # low) ran out before closing {"say": ...}, so every reaction since that switch read as silence.
@@ -1149,6 +1150,73 @@ def _safe(name):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:120]
 
 
+def _plex_meta(view, key):
+    import companion_viewing as viewing
+
+    found = (
+        viewing._get(view, f"/library/metadata/{urllib.parse.quote(str(key))}") or {}
+    )
+    return ((found.get("MediaContainer") or {}).get("Metadata") or [{}])[0]
+
+
+def cast_of(view, now_playing):
+    """(characters, about the show) from the server's own metadata: names as they are spelled, so "Bel" heard is Bell,
+    and the boy on the roof can be named once the dialogue makes clear who he is. For an episode, the show's main
+    cast and premise too. One or two requests per title; ([], "") on any failure."""
+    import companion_viewing as viewing
+
+    names, about = [], ""
+    try:
+        if now_playing.get("server") == "plex":
+            meta = _plex_meta(view, now_playing["key"])
+            roles = list(meta.get("Role") or [])
+            if now_playing.get("what") == "episode" and meta.get(
+                "grandparentRatingKey"
+            ):
+                show = _plex_meta(view, meta["grandparentRatingKey"])
+                roles += show.get("Role") or []
+                about = str(show.get("summary") or "")
+            names = [r.get("role") for r in roles]
+        else:
+            user, _ = viewing._jellyfin_user(view)
+            item = (
+                viewing._get(
+                    view,
+                    f"/Users/{user}/Items/{urllib.parse.quote(str(now_playing['key']))}",
+                )
+                or {}
+            )
+            people = list(item.get("People") or [])
+            if now_playing.get("what") == "episode" and item.get("SeriesId"):
+                series = (
+                    viewing._get(
+                        view,
+                        f"/Users/{user}/Items/{urllib.parse.quote(str(item['SeriesId']))}",
+                    )
+                    or {}
+                )
+                people += series.get("People") or []
+                about = str(series.get("Overview") or "")
+            names = [
+                p.get("Role") for p in people if p.get("Type") in ("Actor", "GuestStar")
+            ]
+    except Exception:  # noqa: BLE001 -- notes without names, as before
+        return [], ""
+    cast, seen = [], set()
+    for name in names:
+        name = re.sub(
+            r"\s*\((voice|uncredited|archive footage)\)\s*$",
+            "",
+            str(name or ""),
+            flags=re.I,
+        ).strip()
+        name = name.split(" / ")[0].strip()
+        if name and len(name) <= 40 and name.lower() not in seen:
+            seen.add(name.lower())
+            cast.append(name)
+    return cast[:CAST_MAX], clean_note(about, 300)
+
+
 def story_path(c, server, key):
     return story_dir(c) / (_safe(f"{server}-{key}") + ".json")
 
@@ -1196,6 +1264,10 @@ class Story:
         self.notes, self.so_far, self.folded = [], "", 0
         self.added = 0  # notes written in this sitting
         self.previously = ""  # the last episode of the same show they watched together
+        self.cast, self.about = (
+            [],
+            "",
+        )  # the characters' names and the show's premise (cast_of)
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             self.notes = [
@@ -1306,7 +1378,7 @@ def _prune_stories(folder):
         pass
 
 
-def note_messages(c, now_playing, span, lines, frames, known=""):
+def note_messages(c, now_playing, span, lines, frames, known="", cast=(), about=""):
     """The small request for one stretch's note: what is on, what was said in it, glimpses of it (oldest first, each
     after its time), what came before, and the rule: only what this stretch shows."""
     title = _title(now_playing)
@@ -1317,6 +1389,12 @@ def note_messages(c, now_playing, span, lines, frames, known=""):
     text = (
         f"{title}, from {_mmss(span[0])} to {_mmss(span[1])}."
         + (f" About it: {synopsis}" if synopsis else "")
+        + (f"\nThe show: {about}" if about else "")
+        + (
+            f"\nCharacters (as the server spells them): {', '.join(cast)}"
+            if cast
+            else ""
+        )
         + (f"\n\nEarlier notes:\n{known}" if known else "")
         + (
             f"\n\nSaid in this stretch:\n{said}"
@@ -1329,8 +1407,9 @@ def note_messages(c, now_playing, span, lines, frames, known=""):
             else ""
         )
         + "\n\nWrite the note for this stretch: what happens, who does what and where, and anything striking on "
-        "screen (a fight, a leap, a chase, a kiss, a reveal, a joke). Names only as the dialogue, the notes or the "
-        "description give them; otherwise describe people by how they look. Only what this stretch shows: never what "
+        "screen (a fight, a leap, a chase, a kiss, a reveal, a joke). Names only where the dialogue, the notes, the "
+        "description or the characters make clear who is who (spelled as listed); otherwise describe people by how "
+        "they look. Only what this stretch shows: never what "
         "it means for later or what happens next. One to three plain sentences, under 60 words, present tense. If "
         "nothing happens (logos, credits, a black screen), say just that in a few words."
         + (
@@ -1987,6 +2066,7 @@ class Follower:
         self.plan = plan
         self.story = Story(self.c, current)
         self.story.previously = previously(self.c, current)
+        self.story.cast, self.story.about = cast_of(self.view, current)
         self.note_from = current["position_ms"]
         self.track = Track(
             parse_subtitles(plan["raw"]) if plan.get("raw") else [], "subtitles"
@@ -2182,7 +2262,14 @@ class Follower:
                     raw = self.see(
                         self.c,
                         note_messages(
-                            self.c, now_playing, span, lines, glimpses, known
+                            self.c,
+                            now_playing,
+                            span,
+                            lines,
+                            glimpses,
+                            known,
+                            story.cast,
+                            story.about,
                         ),
                     )
                 except Exception as exc:  # noqa: BLE001 -- a stretch without a note
@@ -2445,6 +2532,7 @@ class Follower:
             "story": (
                 self.story.for_scene(self.now["position_ms"]) if self.story else None
             ),
+            "cast": (self.story.cast[:10] if self.story else []),
             "said": [
                 {
                     "position_ms": r["position_ms"],
@@ -2497,6 +2585,8 @@ def _render_scene(c, data, story, notes):
     if data.get("length_ms"):
         head += f" of {_mmss(data['length_ms'])}"
     out = [head + f" (on {c.human}'s {data.get('server', 'media')} server)."]
+    if data.get("cast"):
+        out.append("Characters: " + ", ".join(data["cast"]) + ".")
     if story.get("previously"):
         out.append(
             "The episode before, which you watched together: " + story["previously"]

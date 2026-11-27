@@ -478,6 +478,42 @@ def test_a_cut_off_answer_keeps_her_words_and_a_cut_off_note_is_none(
     assert seen["max_tokens"] >= 1000  # room to think and still close the answer
 
 
+def test_the_characters_come_from_the_server(companion, server):
+    # names as the server spells them, so the note can say "Juniper" once the dialogue makes clear who that is
+    c = connect(companion, server, kind="jellyfin")
+    Fake.routes.update({
+        "/Users": [{"Id": "u1", "Name": "robin", "Policy": {"IsAdministrator": True}}],
+        "/Users/u1/Items/ep9": {"SeriesId": "s1", "People": [
+            {"Name": "A. Actor", "Role": "Juniper Vale (voice)", "Type": "Actor"},
+            {"Name": "B. Director", "Role": "", "Type": "Director"}]},
+        "/Users/u1/Items/s1": {"Overview": "In a harbor town, two clockmakers keep its tower running.", "People": [
+            {"Name": "A. Actor", "Role": "Juniper Vale", "Type": "Actor"},
+            {"Name": "C. Actor", "Role": "Captain Ivo / Narrator", "Type": "Actor"}]},
+    })  # fmt: skip
+    cast, about = wa.cast_of(c, {"server": "jellyfin", "key": "ep9", "what": "episode"})
+    assert cast == ["Juniper Vale", "Captain Ivo"] and about.startswith("In a harbor town")
+    told = wa.note_messages(c, playing_at(0), (0, 120_000), [], [], "", cast, about)[1][
+        "content"
+    ]
+    assert "Characters (as the server spells them): Juniper Vale, Captain Ivo" in told
+    assert "The show: In a harbor town" in told
+    scene = wa.render_scene(
+        c, {"title": "Harbor Lights", "position_ms": 0, "cast": cast}
+    )
+    assert "Characters: Juniper Vale, Captain Ivo." in scene
+    c = connect(companion, server)  # Plex: the film's roles
+    Fake.routes["/library/metadata/91"] = {"MediaContainer": {"Metadata": [
+        {"Role": [{"tag": "Some Actor", "role": "Brian"}, {"tag": "Other", "role": "Roman"}]}]}}  # fmt: skip
+    assert wa.cast_of(c, {"server": "plex", "key": "91", "what": "movie"}) == (
+        ["Brian", "Roman"],
+        "",
+    )
+    assert wa.cast_of(c, {"server": "plex", "key": "404", "what": "movie"}) == (
+        [],
+        "",
+    )  # none known: none named
+
+
 def test_signs_and_songs_tracks_are_never_followed():
     streams = [
         {"id": "3", "text": True, "sidecar": False, "forced": False, "hi": False, "lang": "eng", "title": "Signs / Songs"},

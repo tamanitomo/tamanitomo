@@ -1,3 +1,13 @@
+## 3.43.0 — She knows who's who (2026-11-27)
+
+- The note-taker described people only by how they look unless the dialogue named them in that very stretch, so
+  her story said "a white-haired boy" where the human would say his name. Each title now brings its characters
+  from the server's own metadata (Jellyfin's people, Plex's roles; for an episode the show's main cast and its
+  premise too), cleaned of "(voice)" and the like. The note names someone only where the dialogue, the earlier
+  notes, the description or the characters make clear who is who, spelled as listed (a name the speech model
+  misheard comes out right); otherwise it still describes. Her scene lists the characters, so a name the human
+  says is one she knows. One or two requests per title; nothing named on any failure.
+
 ## 3.42.9 — The docs say what watching together does now (2026-11-27)
 
 - README, Reference and Architecture described watching together as dialogue only ("the last minute of
