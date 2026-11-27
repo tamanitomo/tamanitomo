@@ -1,3 +1,12 @@
+## 3.45.0 — "The next one's out" (2026-11-27)
+
+- Her viewing sense now has what the two of them have been watching together lately, from the watching log: the
+  newest of each show or film this month, where they left it ("stopped at 50:00 of 1:50:00", or "to the end"), and
+  for a show they finished an episode of, whether the next episode is on the server, so suggesting it ("the next
+  one's out, watch it with me tonight?") is hers to do when it fits. The server is asked about a show's next
+  episode at most every three hours (state/watchalong/next.json), and only by the senses job, never during a reply.
+  The watching log now keeps which server each title was on.
+
 ## 3.44.0 — "We watched this before" (2026-11-27)
 
 - A film or an episode they watched together a day or more ago (any time in the whole watching log, years back)

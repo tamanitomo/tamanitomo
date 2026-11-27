@@ -857,6 +857,55 @@ def test_a_film_watched_together_before_is_remembered_when_it_plays_again(
     )
 
 
+def test_what_they_watch_together_and_whether_the_next_episode_is_there(
+    companion, server
+):
+    import companion_viewing as viewing
+
+    c = connect(companion, server, kind="jellyfin")
+    now = dt.datetime.now(dt.timezone.utc)
+    day = lambda n: (now - dt.timedelta(days=n)).isoformat(
+        timespec="seconds"
+    )  # noqa: E731
+    rows = [
+        {"event": "watched", "at": day(40), "show": "", "title": "Old Film", "server": "jellyfin", "key": "f0",
+         "finished": True},
+        {"event": "watched", "at": day(2), "show": "Harbor Lights", "title": "Harbor Lights S1E1 \u201cThe Pier\u201d",
+         "server": "jellyfin", "base": server, "key": "ep1", "finished": True, "position_ms": 1_400_000},
+        {"event": "watched", "at": day(1), "show": "", "title": "Night Ferry (2020)", "server": "jellyfin",
+         "base": server, "key": "f1", "finished": False, "position_ms": 3_000_000, "length_ms": 6_600_000},
+    ]  # fmt: skip
+    wa.log_path(c).write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+    )
+    Fake.routes.update({
+        "/Users": [{"Id": "u1", "Name": "robin", "Policy": {"IsAdministrator": True}}],
+        "/Users/u1/Items/ep1": {"Id": "ep1", "SeriesId": "s1"},
+        "/Shows/s1/Episodes": {"Items": [
+            {"Id": "ep1", "Type": "Episode", "Name": "The Pier", "SeriesName": "Harbor Lights",
+             "ParentIndexNumber": 1, "IndexNumber": 1},
+            {"Id": "ep2", "Type": "Episode", "Name": "The Lighthouse", "SeriesName": "Harbor Lights",
+             "ParentIndexNumber": 1, "IndexNumber": 2}]},
+    })  # fmt: skip
+    asked = []
+
+    def counting(view, kind, key):
+        asked.append(key)
+        return wa.next_episode(view, kind, key)
+
+    phrases = wa.ours(c, now, wa.next_of_cached(c, lookup=counting))
+    assert len(phrases) == 2  # forty days ago is not lately
+    assert phrases[0].startswith("Night Ferry (2020), stopped at 50:00 of 1:50:00")
+    assert phrases[1].startswith("Harbor Lights, last S1E1 \u201cThe Pier\u201d")
+    assert phrases[1].endswith(
+        "; the next, S1E2 \u201cThe Lighthouse\u201d, is on the server"
+    )
+    wa.ours(c, now, wa.next_of_cached(c, lookup=counting))
+    assert asked == ["ep1"]  # the server is asked once; the answer is kept for hours
+    text = viewing.render(c, now, [], next_of=wa.next_of_cached(c, lookup=counting))
+    assert "- Watching together lately: Night Ferry (2020), stopped at" in text
+
+
 def test_a_few_seconds_played_are_not_a_memory(companion, server):
     c = connect(companion, server)
     c.watchalong = "quiet"

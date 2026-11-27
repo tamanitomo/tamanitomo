@@ -100,6 +100,11 @@ NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
 CAST_MAX = 14  # characters named to the note-taker, main cast first
+OURS_DAYS = 30  # what they watched together this recently is "what we're watching"
+OURS_SHOWN = 4
+NEXT_REFRESH_S = (
+    3 * 3600
+)  # how often the server is asked whether a show's next episode is there
 TAIL_MIN_MS = 30_000  # the stretch it stopped in is noted when at least this long
 # Room for a thinking model: its thinking counts against max_tokens, and at 200 her chat model (Claude Sonnet, effort
 # low) ran out before closing {"say": ...}, so every reaction since that switch read as silence.
@@ -1568,6 +1573,127 @@ def watched_before(c, now_playing, now=None):
     return found
 
 
+def next_episode(view, server, key):
+    """The episode after this one on its server ("S1E2 “Title”" with the show's name), or "" (the last one there,
+    or unreadable)."""
+    import companion_viewing as viewing
+
+    try:
+        if server == "plex":
+            show = _plex_meta(view, key).get("grandparentRatingKey")
+            if not show:
+                return ""
+            found = (
+                viewing._get(
+                    view, f"/library/metadata/{urllib.parse.quote(str(show))}/allLeaves"
+                )
+                or {}
+            )
+            leaves = (found.get("MediaContainer") or {}).get("Metadata") or []
+            keys = [str(x.get("ratingKey")) for x in leaves]
+            at = keys.index(str(key)) if str(key) in keys else -1
+            item = (
+                viewing._plex_item(leaves[at + 1])
+                if 0 <= at < len(leaves) - 1
+                else None
+            )
+        else:
+            user, _ = viewing._jellyfin_user(view)
+            this = (
+                viewing._get(
+                    view, f"/Users/{user}/Items/{urllib.parse.quote(str(key))}"
+                )
+                or {}
+            )
+            if not this.get("SeriesId"):
+                return ""
+            found = viewing._get(view, f"/Shows/{urllib.parse.quote(str(this['SeriesId']))}/Episodes",
+                                 [("UserId", user), ("StartItemId", str(key)), ("Limit", "2")]) or {}  # fmt: skip
+            rows = found.get("Items") or []
+            ok = len(rows) > 1 and str(rows[0].get("Id")) == str(key)
+            item = viewing._jellyfin_item(rows[1]) if ok else None
+        return viewing.label(item) if item else ""
+    except Exception:  # noqa: BLE001 -- unknown is no news
+        return ""
+
+
+def next_of_cached(c, lookup=next_episode):
+    """next_of(row) for ours(): the next episode after a watched one, asked of its server at most every few hours
+    per show (state/watchalong/next.json)."""
+    import companion_viewing as viewing
+
+    path = pathlib.Path(c.home) / "state" / "watchalong" / "next.json"
+    try:
+        cache = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cache = {}
+
+    def next_of(row):
+        key, server = str(row.get("key") or ""), str(row.get("server") or "")
+        known = cache.get(f"{server}:{key}") or {}
+        if known and time.time() - float(known.get("checked") or 0) < NEXT_REFRESH_S:
+            return known.get("next") or ""
+        found = lookup(viewing.server_for(c, {"base": row.get("base")}), server, key)
+        cache[f"{server}:{key}"] = {"checked": time.time(), "next": found}
+        for stale in sorted(cache, key=lambda k: cache[k].get("checked") or 0)[:-50]:
+            cache.pop(stale, None)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            cp.atomic_write(path, json.dumps(cache))
+        except OSError:
+            pass
+        return found
+
+    return next_of
+
+
+def ours(c, now=None, next_of=None):
+    """What they have been watching together lately, from the watching log: the newest of each show or film (the
+    last month), where they left it and, for a show finished to the end, whether the next episode is on the server
+    (next_of). Phrases for her viewing sense, newest first."""
+    import companion_viewing as viewing
+
+    now = now or dt.datetime.now(dt.timezone.utc)
+    latest = {}
+    for row in _tail_rows(log_path(c)):
+        if row.get("event") != "watched":
+            continue
+        try:
+            when = dt.datetime.fromisoformat(row["at"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if (now - when).days <= OURS_DAYS:
+            latest[row.get("show") or row.get("title")] = {**row, "when": when}
+    out = []
+    for name, row in sorted(latest.items(), key=lambda kv: kv[1]["when"], reverse=True)[
+        :OURS_SHOWN
+    ]:
+        day = viewing._when(row["when"].astimezone(now.tzinfo), now)
+        if row.get("show"):
+            episode = str(row.get("title") or "").replace(row["show"], "").strip(
+                " -"
+            ) or row.get("title")
+            how = (
+                "to the end"
+                if row.get("finished")
+                else f"stopped at {_mmss(row.get('position_ms') or 0)}"
+            )
+            phrase = f"{row['show']}, last {episode} {day} ({how})"
+            following = next_of(row) if (next_of and row.get("finished")) else ""
+            if following:
+                short = following.replace(row["show"], "").strip(" -") or following
+                phrase += f"; the next, {short}, is on the server"
+        elif row.get("finished"):
+            phrase = f"{name}, {day}, to the end"
+        else:
+            length = f" of {_mmss(row['length_ms'])}" if row.get("length_ms") else ""
+            phrase = (
+                f"{name}, stopped at {_mmss(row.get('position_ms') or 0)}{length} {day}"
+            )
+        out.append(phrase)
+    return out
+
+
 def _tail_rows(path, size=2_000_000):
     """The log's last rows (its last two megabytes): newest last."""
     try:
@@ -2405,6 +2531,7 @@ class Follower:
                 "title": story.title,
                 "show": now_playing.get("show") or "",
                 "server": now_playing.get("server"),
+                "base": now_playing.get("base"),
                 "key": now_playing.get("key"),
                 "position_ms": position,
                 "length_ms": length,

@@ -1028,7 +1028,7 @@ def lately(c, now, rows=None):
     return phrases
 
 
-def render(c, now, playing=(), limit=800):
+def render(c, now, playing=(), limit=1100, next_of=None):
     now = now.astimezone(_tz(c))
     running = active(c, now)
     lines = []
@@ -1082,6 +1082,16 @@ def render(c, now, playing=(), limit=800):
     phrases = lately(c, now)
     if phrases:
         lines.append("- Lately: " + "; ".join(phrases) + ".")
+    # What they watch together (the watching log), where they left it and whether the next episode is there: hers
+    # to suggest when it fits ("the next one's out, watch it with me tonight?").
+    try:
+        import companion_watchalong as watchalong
+
+        shared = watchalong.ours(c, now, next_of)
+    except Exception:  # noqa: BLE001 -- an optional line never costs the sense
+        shared = []
+    if shared:
+        lines.append("- Watching together lately: " + "; ".join(shared) + ".")
     if not lines:
         return ""
     lines.append(
@@ -1114,7 +1124,9 @@ def sense(c, now=None):
     except ValueError as exc:
         # Unreadable is not "nothing on": say nothing rather than a half-true picture.
         return None, Broken(str(exc))
-    text = render(c, now, playing)
+    import companion_watchalong as watchalong
+
+    text = render(c, now, playing, next_of=watchalong.next_of_cached(c))
     names = " and ".join(dict.fromkeys(source_name(view) for view in servers(c)))
     if not text:
         return None, f"nothing watched on {names} lately"
