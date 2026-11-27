@@ -642,11 +642,13 @@ def test_probe_calls_only_the_requested_route_and_preserves_saved_data(probe_wor
     assert "api_key" not in route
     assert complete.call_args.kwargs["allow_fallback"] is False
     assert complete.call_args.kwargs["require_thinking"] is False
-    assert payload["max_tokens"] == 64 and len(payload["messages"]) == 1
+    assert (
+        payload["max_tokens"] >= 1024 and len(payload["messages"]) == 1
+    )  # a thinking model needs room
     assert "Original note" not in str(payload)
     request.assert_called_once()
     body = json.loads(request.call_args.args[0].data)
-    assert body["max_tokens"] == 64 and "reasoning_effort" not in body
+    assert body["max_tokens"] == 1024 and "reasoning_effort" not in body
     assert (
         request.call_args.args[0].full_url
         == "https://models.example.test/v1/chat/completions"

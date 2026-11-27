@@ -103,6 +103,10 @@ NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
 TAIL_MIN_MS = 30_000  # the stretch it stopped in is noted when at least this long
+# Room for a thinking model: its thinking counts against max_tokens, and at 200 her chat model (Claude Sonnet, effort
+# low) ran out before closing {"say": ...}, so every reaction since that switch read as silence.
+REACTION_TOKENS = 1500
+CUT_OFF = ("length", "max_tokens")
 SEEN_RECENT_MS = 240_000  # a standout moment on screen is still worth a word this long after its stretch ends
 STANDOUT = re.compile(r"\bSTANDOUT:\s*(yes|no)\b\.?", re.I)
 # A text track titled as only the signs and songs (anime releases often put one first, often as the default) carries
@@ -1390,13 +1394,16 @@ def describe(c, messages, timeout=90):
     pictures = any(isinstance(m.get("content"), list) for m in messages)
     reply = worker_model.complete(
         c,
-        {"messages": messages, "max_tokens": 1500, "temperature": 0.3},
+        {"messages": messages, "max_tokens": 4000, "temperature": 0.3},
         route,
         timeout=timeout,
         what="Watching together",
         require_thinking=False,
         allow_fallback=not pictures,
     )
+    if str(reply.get("finish_reason") or "").lower() in CUT_OFF:
+        # a thinking model can spend the allowance before it finishes the answer: half a note is not a note
+        raise ValueError("the answer was cut off before it ended")
     return reply.get("content") or ""
 
 
@@ -1615,7 +1622,22 @@ def parse_reply(content):
         data = json.loads(match.group(0)) if match else {}
     except ValueError:
         data = {}
-    say = " ".join(str(data.get("say") or "").split()).strip().strip('"')[:SAY_CHARS]
+    if not data:
+        # Cut off after her words were complete ({"say": "...", "buzz": "...): the words still count.
+        said = re.search(r'"say"\s*:\s*"((?:[^"\\]|\\.)*)"', content)
+        buzz = re.search(r'"buzz"\s*:\s*"(tap|message|nudge)"', content)
+        try:
+            data = {"say": json.loads(f'"{said.group(1)}"')} if said else {}
+        except ValueError:
+            data = {}
+        if data and buzz:
+            data["buzz"] = buzz.group(1)
+    say = " ".join(str(data.get("say") or "").split()).strip()
+    if len(say) > 1 and say[0] == say[-1] == '"':
+        say = say[
+            1:-1
+        ].strip()  # wrapped in quotes as a whole; a quoted phrase inside keeps both of its quotes
+    say = say[:SAY_CHARS]
     if not say or say.upper() == "SILENT":
         return None
     buzz = str(data.get("buzz") or "message").lower()
@@ -1629,7 +1651,7 @@ def ask(c, messages, timeout=45):
     route = worker_model.resolve(c, "chat")
     reply = worker_model.complete(
         c,
-        {"messages": messages, "max_tokens": 200, "temperature": 0.8},
+        {"messages": messages, "max_tokens": REACTION_TOKENS, "temperature": 0.8},
         route,
         timeout=timeout,
         what="Watching together",

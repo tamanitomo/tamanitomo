@@ -1,3 +1,18 @@
+## 3.42.5 — Her reactions mid-film reach you again (thinking models) (2026-11-27)
+
+- **Every reaction was silence on a thinking chat model.** Her small "would you say something?" call allowed 200
+  tokens. A model that thinks first (Claude Sonnet at effort low) spends its thinking from the same allowance, ran
+  out before closing `{"say": ...}` (a cut-off call: `{"say": "Oh, that line. 'Every single time.' I'd tell you that
+  too.", "buzz": "` and nothing more), and an unreadable answer reads as her choosing to stay quiet.
+  It now has room (1500), and an answer cut off after her words were complete keeps them (`buzz` defaults to
+  "message").
+- **Half a note is not a note.** The note-taker's allowance is 4000, and an answer cut off before it ended (finish
+  reason `length`) is a failure: tried again from the dialogue alone, or the stretch goes without, and a story fold
+  that is cut off is not kept (the notes stay as they are). In a rehearsal on a real film, the story kept at the
+  end had been cut mid-sentence ("...while a man pours water").
+- Her quoted words keep their quotes: only a line wrapped in quotes as a whole is unwrapped.
+- The Models page's probe allows 1024 tokens (64 could leave a thinking model's reply empty).
+
 ## 3.42.4 — Sight never looks at home videos (2026-11-27)
 
 - Plex lists the items of an Other Videos library (home videos, family footage, the Personal Media agent) as

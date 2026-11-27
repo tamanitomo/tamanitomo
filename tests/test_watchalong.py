@@ -428,6 +428,56 @@ def glimpses_into(record):
     return grab
 
 
+def test_a_cut_off_answer_keeps_her_words_and_a_cut_off_note_is_none(
+    companion, monkeypatch
+):
+    # Claude thinks within max_tokens: at 200 her reactions stopped mid-JSON and read as silence
+    cut = '{"say": "Oh, that line. \'Every single time.\' I\'d tell you that too.", "buzz": "'
+    assert wa.parse_reply(cut) == {
+        "say": "Oh, that line. 'Every single time.' I'd tell you that too.", "buzz": "message"}  # fmt: skip
+    assert wa.parse_reply('{"say": "ditto", "buzz": "tap"') == {
+        "say": "ditto",
+        "buzz": "tap",
+    }
+    assert (
+        wa.parse_reply('{"say": "I was going to') is None
+    )  # her words themselves cut: nothing
+    quoted = wa.parse_reply(
+        '{"say": "\\"No matter what.\\" Mm. Me too.", "buzz": "tap"}'
+    )
+    assert (
+        quoted["say"] == '"No matter what." Mm. Me too.'
+    )  # a quoted phrase keeps both its quotes
+    assert (
+        wa.parse_reply('{"say": "\\"ditto\\""}')["say"] == "ditto"
+    )  # wrapped whole: unwrapped
+    import companion_worker_model as worker_model
+
+    seen = {}
+
+    def complete(_c, payload, route, **_k):
+        seen["max_tokens"] = payload["max_tokens"]
+        return {
+            "content": "A man crosses a roof",
+            "finish_reason": "length",
+            "model": "m",
+        }
+
+    monkeypatch.setattr(
+        worker_model,
+        "resolve",
+        lambda _c, tier="loops": {"model": "m", "provider": "p"},
+    )
+    monkeypatch.setattr(worker_model, "complete", complete)
+    with pytest.raises(ValueError):
+        wa.describe(
+            companion, [{"role": "user", "content": "note this"}]
+        )  # half a note is not a note
+    assert seen["max_tokens"] >= 4000
+    wa.ask(companion, [{"role": "user", "content": "would you say something?"}])
+    assert seen["max_tokens"] >= 1000  # room to think and still close the answer
+
+
 def test_signs_and_songs_tracks_are_never_followed():
     streams = [
         {"id": "3", "text": True, "sidecar": False, "forced": False, "hi": False, "lang": "eng", "title": "Signs / Songs"},

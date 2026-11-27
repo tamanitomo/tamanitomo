@@ -2672,7 +2672,8 @@ def register(app, select, load, operations):
                             "content": "Reply with exactly: CONNECTION_OK.",
                         }
                     ],
-                    "max_tokens": 64,
+                    # a thinking model spends part of this before it answers; 64 left it empty
+                    "max_tokens": 1024,
                     "temperature": 0,
                 },
                 route,
