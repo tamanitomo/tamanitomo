@@ -200,11 +200,20 @@ def kept(c, month):
             if str(r.get("happened_on") or r.get("recorded_at") or "")[:7] == month
             and r.get("text")
         ]
+        # The ones the human asked her to keep ("remember this" on a watch or a wearable) are never cut by the
+        # month's limit, and the chapter knows they were asked for.
+        marked = [r for r in moments if notes.marked(r)]
+        rest = [r for r in moments if not notes.marked(r)]
         if moments:
             out.append("Moments you wrote down:")
             out.extend(
+                f"- {str(r.get('happened_on') or '')[:10]}: {_clip(r['text'], 300)} "
+                f"({c.h_subj()} asked you to remember this)"
+                for r in marked
+            )
+            out.extend(
                 f"- {str(r.get('happened_on') or '')[:10]}: {_clip(r['text'], 300)}"
-                for r in moments[:20]
+                for r in rest[: max(0, 20 - len(marked))]
             )
     except Exception:  # noqa: BLE001 -- a chapter can be written without them
         pass

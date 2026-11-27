@@ -187,11 +187,16 @@ def kept(c, days):
         rows = notes.moments(c)
     except Exception:  # noqa: BLE001
         return {}
-    tz, wanted, out = _tz(c), set(days), {}
+    tz, wanted, out, asked = _tz(c), set(days), {}, set()
     for row in rows:
         day = _date_of(row.get("happened_on") or row.get("at"), tz)
-        if day in wanted and day not in out and row.get("text"):
-            out[day] = _quote(row["text"])
+        if day not in wanted or not row.get("text") or day in asked:
+            continue
+        if notes.marked(row):  # one he asked her to keep comes first on its day
+            out[day] = (_quote(row["text"]), True)
+            asked.add(day)
+        elif day not in out:
+            out[day] = (_quote(row["text"]), False)
     return out
 
 
@@ -245,7 +250,12 @@ def items(c, now=None):
     for label, day in sorted(days, key=lambda row: row[1]):
         lines = []
         if day in sources["kept"]:
-            lines.append(f'you wrote down: "{sources["kept"][day]}"')
+            text, was_asked = sources["kept"][day]
+            lines.append(
+                f'{c.h_subj()} asked you to remember: "{text}"'
+                if was_asked
+                else f'you wrote down: "{text}"'
+            )
         if day in sources["close"]:
             lines.append(f'you felt close: "{sources["close"][day]}"')
         if day in sources["watched"]:

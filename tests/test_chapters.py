@@ -118,6 +118,23 @@ class ChapterTests(unittest.TestCase):
         )
         self.assertEqual(lines, 28)
 
+    def test_moments_he_asked_her_to_keep_are_never_cut(self):
+        rows = [{"id": f"rel-{i}", "kind": "moment", "moment": "note", "text": f"An ordinary good thing, number {i}",
+                 "happened_on": f"2026-10-{1 + i % 28:02d}", "status": "active", "recorded_at": f"2026-10-{1 + i % 28:02d}T20:00:00-04:00"}
+                for i in range(24)]  # fmt: skip
+        rows.append({"id": "rel-asked", "kind": "moment", "moment": "note", "text": "The first snow from the window",
+                     "happened_on": "2026-10-30", "status": "active", "recorded_at": "2026-10-30T22:00:00-04:00",
+                     "evidence": 'he pressed "remember this" on his wearable at 9:58 PM'})  # fmt: skip
+        with (self.c.life / "relationship.jsonl").open("w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows))
+        text = chapters.kept(self.c, "2026-10")
+        lines = [x for x in text.splitlines() if x.startswith("- 2026-10")]
+        self.assertEqual(len(lines), 20)  # the month's limit stands
+        self.assertIn(
+            f"The first snow from the window ({self.c.h_subj()} asked you to remember this)",
+            lines[0],
+        )
+
     def test_oldest_month_first_then_the_year_then_so_far(self):
         self.month_of_talk(2026, 11)
         self.month_of_talk(2026, 12)

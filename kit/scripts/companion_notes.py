@@ -181,6 +181,15 @@ def retire_moment(c, ident, reason, now):
     )
 
 
+MARKED = re.compile(r"\bremember this\b", re.I)
+
+
+def marked(row):
+    """A moment the human asked her to keep: "remember this" pressed on a watch or a wearable (the device bridge records
+    it so), or asked for in so many words, as its evidence says."""
+    return bool(MARKED.search(str(row.get("evidence") or "")))
+
+
 def moments(c, status="active", moment=None):
     latest = {}
     for row in slf._read(moments_path(c)):

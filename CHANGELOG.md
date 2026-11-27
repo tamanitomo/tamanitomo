@@ -1,3 +1,11 @@
+## 3.38.1 — The moments he asked her to keep (2026-11-27)
+
+- **A moment the human asked her to keep is never cut and never outranked.** A relationship moment whose evidence
+  says "remember this" (a device bridge records a press on a watch or a wearable that way, and she may note it so)
+  is `companion_notes.marked`. Her monthly chapters list such moments first and always, labelled "(he asked you to
+  remember this)", inside the month's limit of twenty; on this day, one comes first on its date, worded "he asked
+  you to remember: ...", ahead of anything else she wrote down that day.
+
 ## 3.38.0 — The sound around them (2026-11-27)
 
 - **A new sense, `surroundings`: the sound around them, from a wearable's microphone level only.** A device that

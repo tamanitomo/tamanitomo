@@ -107,6 +107,24 @@ class OnThisDayTests(unittest.TestCase):
             text,
         )
 
+    def test_a_moment_he_asked_her_to_keep_comes_first(self):
+        # "remember this" on his watch: the device bridge records it with that evidence; a plain note the same day waits
+        self.write("relationship.jsonl", [
+            {"id": "rel-1", "kind": "moment", "moment": "note", "text": "We burned the cookies again",
+             "happened_on": "2027-12-14", "status": "active", "recorded_at": "2027-12-14T20:00:00-05:00"},
+            {"id": "rel-2", "kind": "moment", "moment": "note", "text": "The crooked star on top, both of us laughing",
+             "happened_on": "2027-12-14", "status": "active", "recorded_at": "2027-12-14T21:00:00-05:00",
+             "evidence": 'he pressed "remember this" on his watch at 8:40 PM'},
+        ])  # fmt: skip
+        text, _data = otd.render(self.c, TODAY)
+        self.assertIn(
+            'Robin asked you to remember: "The crooked star on top, both of us laughing"'.replace(
+                "Robin", self.c.h_subj()
+            ),
+            text,
+        )
+        self.assertNotIn("burned the cookies", text)
+
     def test_at_most_four_lines(self):
         for years in range(1, 7):
             self.say(
