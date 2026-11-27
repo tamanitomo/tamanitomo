@@ -1,3 +1,10 @@
+## 3.41.1 — A heavy Jellyfin file is no longer read in full to listen to it (2026-11-27)
+
+- A Jellyfin session does not say how heavy the file is, so the guard against reading a file heavier than 20 Mb/s
+  beside the human's own stream (a 4K remux, say) never applied on Jellyfin: such a film would have been read at
+  its full rate just to listen to it. The file's rate is now its streams' own rates added up (within a fraction of
+  a percent of the server's figure on a real episode), or its media source's when the streams carry none.
+
 ## 3.41.0 — "That jump!": she has seen the last minute when you talk mid-film (2026-11-27)
 
 - **A word mid-film catches her up first.** Notes come every two minutes, so what someone says right after a scene

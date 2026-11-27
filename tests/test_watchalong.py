@@ -462,6 +462,12 @@ def test_she_listens_in_her_own_language_or_not_at_all(companion):
     )  # it can still be seen
     row["streams"].insert(0, {"Type": "Audio", "Index": 0, "Language": "eng"})
     assert wa.dialogue(companion, row)["read"]["audio"] == 0
+    # a Jellyfin session gives no bitrate: the streams' own rates are added up, so a heavy file is not read in full
+    del row["kbps"]
+    row["streams"] += [{"Type": "Video", "Index": 9, "BitRate": 52_000_000}]
+    plan = wa.dialogue(companion, row)
+    assert plan["read"]["kbps"] == 52_000 and plan["video"]["kbps"] == 52_000
+    assert wa.can_read(companion, plan)[0] is False
 
 
 def test_she_keeps_the_story_as_it_plays_and_never_past_the_playhead(companion, server):

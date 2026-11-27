@@ -703,7 +703,8 @@ def dialogue(c, now_playing):
         now_playing.get("media_source") or now_playing["key"],
     )
     whole = f"/Videos/{urllib.parse.quote(item)}/stream?static=true&mediaSourceId={urllib.parse.quote(source)}"
-    plan["video"] = {"path": whole, "kbps": int(now_playing.get("kbps") or 0)}
+    kbps = _jellyfin_kbps(c, now_playing)
+    plan["video"] = {"path": whole, "kbps": kbps}
     chosen = _choose(streams, now_playing.get("subtitle_stream"), language)
     if chosen:
         path = f"/Videos/{urllib.parse.quote(item)}/{urllib.parse.quote(source)}/Subtitles/{chosen['id']}/Stream.srt"
@@ -727,10 +728,40 @@ def dialogue(c, now_playing):
     plan["read"] = {
         "path": whole,
         "index": None,
-        "kbps": int(now_playing.get("kbps") or 0),
+        "kbps": kbps,
         "audio": audio if type(audio) is int else None,
     }
     return plan
+
+
+def _jellyfin_kbps(c, now_playing):
+    """The file's bitrate, which a Jellyfin session does not give (so a 4K remux was read in full to listen to it,
+    beside the human's own stream): its streams' own rates added up, else its media source's (one more request).
+    """
+    known = int(now_playing.get("kbps") or 0)
+    if known:
+        return known
+    total = sum(
+        int(s.get("BitRate") or 0)
+        for s in now_playing.get("streams") or []
+        if s.get("Type") in ("Video", "Audio")
+    )
+    if total:
+        return total // 1000
+    try:
+        import companion_viewing as viewing
+
+        user, _ = viewing._jellyfin_user(c)
+        item = viewing._get(
+            c, f"/Users/{user}/Items/{urllib.parse.quote(str(now_playing['key']))}"
+        )
+        source = str(now_playing.get("media_source") or now_playing["key"])
+        for media in (item or {}).get("MediaSources") or []:
+            if str(media.get("Id")) == source:
+                return int(media.get("Bitrate") or 0) // 1000
+    except Exception:  # noqa: BLE001 -- unknown stays unknown
+        pass
+    return 0
 
 
 def _audio(tracks, language="en"):
