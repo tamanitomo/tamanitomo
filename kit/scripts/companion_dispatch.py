@@ -204,10 +204,40 @@ def deliver(c, entry):
                     "not_dispatched": True,
                     "detail": "image held: pre-delivery review did not pass; inspect it in Photos",
                 }
+        if entry.get("content") == "image":
+            worn = wearable_photo(c, entry)
+            if worn:
+                return worn
         body = f"MEDIA:{entry['media_path']}\n{body}"
     if (entry.get("target") or "") == "watch":
         return device_send_result(c, entry)
     return hermes_send_result(c, body, entry.get("target") or "telegram")
+
+
+def wearable_photo(c, entry):
+    """Her photo to what they wear, while they wear it (wearable_photos): the bridge takes it only then, shows it once
+    and it never reaches the chat; a `sent` record, or None to send it to the chat as always (off, not worn, not
+    online, no bridge)."""
+    if not getattr(c, "wearable_photos", False) or not getattr(
+        c, "device_bridge_url", ""
+    ):
+        return None
+    import companion_watchalong as watchalong
+
+    places, _why = watchalong.device_send(
+        c,
+        entry.get("body") or "",
+        "message",
+        "wearable-worn",
+        entry.get("id") or "",
+        photo=entry["media_path"],
+    )
+    if places:
+        return {
+            "outcome": "sent",
+            "detail": "reached the wearable they wear (shown once; not sent to the chat)",
+        }
+    return None
 
 
 def device_send_result(c, entry):

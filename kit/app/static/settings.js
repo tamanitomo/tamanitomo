@@ -526,6 +526,10 @@ const settingsPanels=[
       </div>
     </div>
     <p class="small" id="bridge-status" role="status"></p>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <input type="checkbox" id="wearable-photos" ${s.wearable_photos?'checked':''}>
+      Her photos go to what you wear, while you wear it: shown once there, and then never in the chat. Not worn or not online: the chat, as always.
+    </label>
   </div>
 
   <div class="section-heading" style="margin-top:20px">
@@ -558,7 +562,8 @@ const settingsPanels=[
       watchalong_scope:host.querySelector('#watchalong-scope').value,
       watchalong_reach:[...host.querySelectorAll('[data-reach]')].filter(x=>x.checked).map(x=>x.dataset.reach),
       sensors:[...(current.sensors||[]).filter(k=>!mine.has(k)),...real.filter(x=>x.checked).map(x=>x.dataset.realsense)],
-      device_bridge_url:host.querySelector('#bridge-url').value.trim()};
+      device_bridge_url:host.querySelector('#bridge-url').value.trim(),
+      wearable_photos:host.querySelector('#wearable-photos').checked};
     const typed=host.querySelector('#bridge-token').value.trim();
     if(typed)payload.device_bridge_token=typed;
     return payload;

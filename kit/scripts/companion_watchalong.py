@@ -1174,19 +1174,22 @@ def _bridge_token(c):
         return ""
 
 
-def device_send(c, text, buzz, surface, ident):
-    """POST {text, kind, surface, id} to the device bridge: (where it went, why not). Where is a list of places
+def device_send(c, text, buzz, surface, ident, photo=None):
+    """POST {text, kind, surface, id[, photo]} to the device bridge: (where it went, why not). Where is a list of places
     ("watch", "wearable"); why is "" when it went, "unreachable" when the bridge did not answer or refused, and
-    "nothing connected" when it answered but had nothing of theirs to show it on."""
+    "nothing connected" when it answered but had nothing of theirs to show it on. A photo is a path on this machine
+    (the bridge shows it once; surface "wearable-worn" takes it only while they wear the device).
+    """
     url = getattr(c, "device_bridge_url", "")
     token = _bridge_token(c)
     if not url or not token:
         return [], "unreachable"
+    payload = {"text": text, "kind": buzz, "surface": surface, "id": ident}
+    if photo:
+        payload["photo"] = str(photo)
     request = urllib.request.Request(
         url,
-        data=json.dumps(
-            {"text": text, "kind": buzz, "surface": surface, "id": ident}
-        ).encode(),
+        data=json.dumps(payload).encode(),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",

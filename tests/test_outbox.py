@@ -1100,3 +1100,102 @@ class WatchTests(OutboxFixture):
             result = dispatch.run(self.c, self.night)
         self.assertEqual(result["handled"][0]["action"], "hold")
         bridge.assert_not_called()
+
+
+class WearablePhotoTests(OutboxFixture):
+    """Her photos to what they wear, while they wear it (wearable_photos): the bridge's "wearable-worn" takes a photo
+    only then, and then it never reaches the chat; not worn, not online, the switch off, or a text: the chat as ever.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.c.device_bridge_url = "http://127.0.0.1:9/knock"
+        token = self.c.home / "secrets" / "device-bridge.token"
+        token.parent.mkdir(parents=True, exist_ok=True)
+        token.write_text("t0k", encoding="utf-8")
+        self.c.device_bridge_token_file = str(token)
+        self.photo = self.c.vault / "lake.png"
+        self.photo.parent.mkdir(parents=True, exist_ok=True)
+        self.photo.write_bytes(b"\x89PNG not really")
+        self.entry = {
+            "id": "msg-1",
+            "content": "image",
+            "media_path": str(self.photo),
+            "body": "The lake at dusk",
+        }
+
+    def deliver(self, took):
+        import companion_dispatch as dispatch
+        import companion_watchalong as watchalong
+
+        asked, chat = [], []
+
+        def bridge(c, text, buzz, surface, ident, photo=None):
+            asked.append(
+                {"text": text, "surface": surface, "id": ident, "photo": photo}
+            )
+            return (["wearable"], "") if took else ([], "nothing connected")
+
+        def to_chat(c, body, target):
+            chat.append(body)
+            return {"outcome": "sent", "detail": "telegram"}
+
+        with (
+            patch("companion_media_review.ensure_delivery", lambda *a, **k: None),
+            patch.object(watchalong, "device_send", bridge),
+            patch.object(dispatch, "hermes_send_result", to_chat),
+        ):
+            out = dispatch.deliver(self.c, dict(self.entry))
+        return out, asked, chat
+
+    def test_worn_it_goes_to_the_wearable_and_never_the_chat(self):
+        self.c.wearable_photos = True
+        out, asked, chat = self.deliver(took=True)
+        self.assertEqual(out["outcome"], "sent")
+        self.assertIn("wearable", out["detail"])
+        self.assertEqual(asked, [{"text": "The lake at dusk", "surface": "wearable-worn", "id": "msg-1",
+                                  "photo": str(self.photo)}])  # fmt: skip
+        self.assertEqual(chat, [])
+
+    def test_not_worn_or_not_online_it_goes_to_the_chat(self):
+        self.c.wearable_photos = True
+        out, asked, chat = self.deliver(took=False)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(len(chat), 1)
+        self.assertTrue(chat[0].startswith(f"MEDIA:{self.photo}\n"))
+
+    def test_switched_off_the_bridge_is_never_asked(self):
+        out, asked, chat = self.deliver(took=True)
+        self.assertEqual(asked, [])
+        self.assertEqual(len(chat), 1)
+
+    def test_a_text_never_goes_this_way(self):
+        import companion_dispatch as dispatch
+        import companion_watchalong as watchalong
+
+        self.c.wearable_photos = True
+        with (
+            patch.object(
+                watchalong, "device_send", side_effect=AssertionError("asked")
+            ),
+            patch.object(
+                dispatch,
+                "hermes_send_result",
+                lambda c, body, target: {"outcome": "sent"},
+            ),
+        ):
+            out = dispatch.deliver(
+                self.c, {"id": "msg-2", "content": "text", "body": "hi"}
+            )
+        self.assertEqual(out["outcome"], "sent")
+
+    def test_the_setting_must_be_true_or_false(self):
+        root = pathlib.Path(self.tmp.name)
+        with self.assertRaisesRegex(ValueError, "wearable_photos"):
+            cc.Companion(
+                agent="Nova",
+                human="Alex",
+                hermes_root=root / "h2",
+                vault=root / "v2",
+                wearable_photos="yes",
+            )

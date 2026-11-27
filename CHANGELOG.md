@@ -1,3 +1,12 @@
+## 3.39.0 — Her photos where they are (2026-11-27)
+
+- **Her photos go to what they wear, while they wear it, and then never to the chat** (`wearable_photos`, Settings
+  → Your devices). When the dispatcher sends a photo, it first offers it to the device bridge with surface
+  `wearable-worn` and the photo's path; a bridge that takes it (the device is on them and online) shows it once and
+  the photo is recorded as sent without the chat ever getting it. Not worn, not online, no bridge or the switch off:
+  the chat, as always. The pre-delivery review still runs first. `companion_watchalong.device_send` takes an
+  optional photo.
+
 ## 3.38.1 — The moments he asked her to keep (2026-11-27)
 
 - **A moment the human asked her to keep is never cut and never outranked.** A relationship moment whose evidence

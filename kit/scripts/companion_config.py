@@ -455,6 +455,10 @@ class Companion:
     # token read from device_bridge_token_file, so no secret sits in this file.
     device_bridge_url: str = ""
     device_bridge_token_file: str = ""
+    # Her photos to what they wear, while they wear it (the bridge says whether it took one: surface
+    # "wearable-worn"), and then never to the chat: shown once there and gone. Not worn, not online, or no
+    # bridge: the chat, as always.
+    wearable_photos: bool = False
     # Which sensors this profile has switched on, by name.
     sensors: list = dataclasses.field(default_factory=list)
     # Per-job model choices, written by `tamanitomo models`. Empty means "whatever
@@ -501,6 +505,8 @@ class Companion:
                 "owner_api_conversations must map API conversation names (up to 256 "
                 "characters) to what to call each place (up to 60 characters)"
             )
+        if not isinstance(self.wearable_photos, bool):
+            raise ValueError("wearable_photos must be true or false")
         if not isinstance(self.local_web_reader, bool):
             raise ValueError("local_web_reader must be true or false")
         if self.alerts not in ("app", "chat"):
