@@ -83,18 +83,23 @@ def recently_active(c, now, minutes=None):
             break
         except (OSError, ValueError):
             continue
-    if not isinstance(data, dict):
+    import companion_thread
+
+    # A private stretch off the record (ambient/off-record.json) is talking too, and newer than the sensor's file.
+    said = [data.get("last_from_human")] if isinstance(data, dict) else []
+    said += [s.get("last_from_human") for s in companion_thread.off_record(c)]
+    times = []
+    for last in said:
+        if not last:
+            continue
+        try:
+            when = dt.datetime.fromisoformat(str(last))
+        except ValueError:
+            continue
+        times.append(when if when.tzinfo else when.replace(tzinfo=_tz(c)))
+    if not times:
         return False
-    last = data.get("last_from_human")
-    if not last:
-        return False
-    try:
-        when = dt.datetime.fromisoformat(str(last))
-    except ValueError:
-        return False
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=_tz(c))
-    return (now - when).total_seconds() <= minutes * 60
+    return (now - max(times)).total_seconds() <= minutes * 60
 
 
 def wearable_says(c, now):

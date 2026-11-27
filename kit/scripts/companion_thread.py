@@ -432,6 +432,33 @@ def last_question(text):
     return text[start : end + 1].strip()[:160]
 
 
+def off_record(c):
+    """Stretches of the conversation held outside the session store.
+
+    A local plugin that answers part of a conversation privately (never through Hermes) writes
+    `ambient/off-record.json`: when each of them last wrote, how many messages, and at most the one line she kept,
+    never the words. Read here so the silence she senses is the real one (outreach, the sleep window, staying up).
+    """
+    try:
+        data = json.loads(
+            (c.soul_dir / "ambient" / "off-record.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return []
+    rows = data.get("stretches") if isinstance(data, dict) else None
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def _when(c, value):
+    if not value:
+        return None
+    try:
+        when = dt.datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=_tz(c))
+
+
 def read(c, now=None, tail=4):
     """Last message each way, the gap, and a short tail. Never any other agent's."""
     now = now or dt.datetime.now(_tz(c))
@@ -477,6 +504,21 @@ def read(c, now=None, tail=4):
     human = human_stamps[0] if human_stamps else None
     previous_human = human_stamps[1] if len(human_stamps) > 1 else None
     agent = next((stamp(t) for _, _, t in agent_rows), None)
+    # Off the record counts as talking: a later message there is the last one.
+    soon = now + dt.timedelta(minutes=1)
+    private = None
+    for stretch in off_record(c):
+        said = _when(c, stretch.get("last_from_human"))
+        if said and said <= soon and (human is None or said > human):
+            previous_human, human = human, said
+        wrote = _when(c, stretch.get("last_from_agent"))
+        if wrote and wrote <= soon and (agent is None or wrote > agent):
+            agent = wrote
+        began, ended = _when(c, stretch.get("start")), _when(c, stretch.get("end"))
+        if began and began <= soon and (private is None or began > private[0]):
+            private = (began, ended)
+    if private and private[1] and (now - private[1]).total_seconds() > 86400:
+        private = None  # yesterday's is history, not the thread
     latest = max([x for x in (human, agent) if x], default=None)
     hours = (now - latest).total_seconds() / 3600 if latest else None
     label, guidance = register(hours if hours is not None else 0)
@@ -502,6 +544,14 @@ def read(c, now=None, tail=4):
         "register": label,
         "guidance": guidance,
         "tail": tail_rows,
+        "off_record": (
+            {
+                "start": private[0].isoformat(timespec="minutes"),
+                "end": private[1].isoformat(timespec="minutes") if private[1] else None,
+            }
+            if private
+            else None
+        ),
     }
 
 
@@ -522,6 +572,14 @@ def render(c, data):
     if data.get("last_from_agent"):
         lines.append(
             f"You last wrote at {data['last_from_agent'][:16].replace('T',' ')}."
+        )
+    private = data.get("off_record")
+    if private:
+        began = private["start"][11:16]
+        lines.append(
+            f"Off the record, you and {c.human} were together {began}–{private['end'][11:16]}."
+            if private.get("end")
+            else f"You and {c.human} have been together off the record since {began}."
         )
     lines.append(f"Register: {data['register']} — {data['guidance']}")
     if data.get("tail"):

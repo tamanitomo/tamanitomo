@@ -1,3 +1,13 @@
+## 3.49.0 — Off the record (2026-11-27)
+
+- **Talk held outside the session store still counts.** A local plugin that answers part of a conversation
+  privately (never through Hermes) may write `ambient/off-record.json`: when each of them last wrote, how many
+  messages, and at most one line she kept, never the words. The `thread` sense takes a later message there as the
+  last one ("You and Robin have been together off the record since 22:20", or the times once it ended, for a day),
+  and so does the dispatcher's "recently active" check. So outreach, the sleep window and staying up late read the
+  real silence, not the last message the database happened to see. Times in the future and yesterday's stretches
+  change nothing.
+
 ## 3.48.0 — "How did it go at the bookshop?" (2026-11-27)
 
 - **Where they have been today.** A client may write `ambient/outings.json` (today's visits: place, kind, town,
