@@ -685,6 +685,11 @@ def test_when_it_ends_she_remembers_it_and_can_talk_about_it_after(companion, se
     ]
     watched = [r for r in rows if r["event"] == "watched"]
     assert len(watched) == 1 and watched[0]["show"] == "Harbor Lights"
+    # the stretch it stopped in (from 16:00, after three two-minute notes) was noted before the fold
+    notes = wa.read_story(c, "plex", "ep-1")["notes"]
+    assert (
+        len(notes) == 4 and notes[-1]["from"] == 960_000 and notes[-1]["to"] >= 990_000
+    )
     assert (
         watched[0]["story"] == "The story so far, folded."
         and watched[0]["finished"] is False

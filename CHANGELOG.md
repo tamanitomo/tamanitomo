@@ -1,3 +1,10 @@
+## 3.42.2 — The scene it ended on is in the story (2026-11-27)
+
+- The stretch a film or an episode stopped in (up to two minutes since the last note, and often the scene it
+  ended on: "wow, that ending") is now noted before the story is folded and kept, when it is at least 30 seconds
+  long. It never brings a word of her own: it is over.
+- An unexpected failure while writing a note is logged instead of ending the note's thread silently.
+
 ## 3.42.1 — A binge remembers every episode (2026-11-27)
 
 - When the next episode started straight after the last (autoplay, a binge), the follower moved on without ending

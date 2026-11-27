@@ -102,6 +102,7 @@ NOTE_STALE_MS = 25_000
 NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
+TAIL_MIN_MS = 30_000  # the stretch it stopped in is noted when at least this long
 SEEN_RECENT_MS = 240_000  # a standout moment on screen is still worth a word this long after its stretch ends
 STANDOUT = re.compile(r"\bSTANDOUT:\s*(yes|no)\b\.?", re.I)
 # A text track titled as only the signs and songs (anime releases often put one first, often as the default) carries
@@ -2044,8 +2045,35 @@ class Follower:
                     "said": len(self.said),
                 },
             )
+            self._note_the_tail()
             self._remember(self.now)
         self.story, self.note_from = None, None
+
+    def _note_the_tail(self):
+        """The stretch it stopped in (up to two minutes, often the scene it ended on: "wow, that ending"), noted
+        before the story is put away. Never a word of her own: it is over."""
+        if self.story is None or self.note_from is None or not story_on(self.c):
+            return
+        if self.note_job is not None and self.note_job.is_alive():
+            self.note_job.join(timeout=90)
+        position = int(self.now.get("position_ms") or 0)
+        if position - self.note_from < TAIL_MIN_MS:
+            return
+        span = (self.note_from, position)
+        self.note_from = position
+        if self.story.covered(*span) or not self._together_ok(self.now):
+            return
+        count = round(BEAT_FRAMES * (span[1] - span[0]) / BEAT_MS)
+        self._note(
+            self.view,
+            span,
+            self.track.ended_between(span[0], span[1]),
+            dict(self.now),
+            self.story,
+            (self.plan or {}).get("video"),
+            max(3, min(BEAT_FRAMES, count)),
+            asked=True,
+        )
 
     def _finish(self):
         self._end_title()
@@ -2161,6 +2189,13 @@ class Follower:
                     "text": note,
                 }
             self._fold(story, now_playing)
+        except (
+            Exception
+        ) as exc:  # noqa: BLE001 -- a note never takes the follower down, and is never silent
+            _log(
+                self.c,
+                {"event": "error", "title": story.title, "error": f"note: {exc}"[:200]},
+            )
         finally:
             if folder is not None:
                 shutil.rmtree(folder, ignore_errors=True)
