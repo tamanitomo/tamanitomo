@@ -512,6 +512,34 @@ def test_jellyfin_playhead_subtitles_and_the_tv_screen(companion, server):
     assert post["body"] == {"Header": "Nova", "Text": "aww, same", "TimeoutMs": 9000}
 
 
+def test_subtitles_in_other_languages_are_never_followed():
+    # a real release: its English tracks are pictures (PGS), its text tracks Arabic, Bulgarian, Chinese...
+    def track(ident, lang, text=True, forced=False, hi=False):
+        return {
+            "id": ident,
+            "text": text,
+            "sidecar": False,
+            "forced": forced,
+            "hi": hi,
+            "lang": lang,
+        }
+
+    release = [track("3", "eng", text=False, forced=True), track("4", "eng", text=False, hi=True),
+               track("5", "ara"), track("6", "bul"), track("7", "zho")]  # fmt: skip
+    assert wa._choose(release, None) is None  # listened to instead
+    assert wa._choose(release, "5")["id"] == "5"  # unless he shows that track himself
+    assert (
+        wa._choose(release + [track("9", "")], None)["id"] == "9"
+    )  # a track with no language given
+    assert (
+        wa._choose(release + [track("8", "eng", hi=True), track("10", "en")], None)[
+            "id"
+        ]
+        == "10"
+    )  # not HI first
+    assert wa._choose(release + [track("8", "ENG")], None)["id"] == "8"
+
+
 def test_settings_are_checked(companion):
     for bad in ({"watchalong": "always"}, {"watchalong_reach": ["fax"]}, {"watchalong_reach": ["watch", "watch"]},
                 {"watchalong_scope": "sometimes"}, {"device_bridge_url": "ftp://x"},

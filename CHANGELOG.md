@@ -1,3 +1,13 @@
+## 3.39.1 — Following the film in their language (2026-11-27)
+
+- **Watching together never follows subtitles in another language.** With nothing shown on screen, the follower
+  chose a text track in the companion's language, else any text track at all; a real release whose English
+  subtitles are pictures (PGS) and whose text tracks are Arabic, Bulgarian, Chinese and so on was followed in
+  Arabic, so no line ever landed. Now it is a track in her language, else one with no language given, else none,
+  and the film is listened to instead. A track the human shows on screen still wins.
+- `companion_watchalong.py status` reads each title from its own server (a Jellyfin film was asked of the main
+  Plex server and reported "answered 404"); the follower itself already did.
+
 ## 3.39.0 — Her photos where they are (2026-11-27)
 
 - **Her photos go to what they wear, while they wear it, and then never to the chat** (`wearable_photos`, Settings

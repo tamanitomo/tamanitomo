@@ -474,9 +474,15 @@ def _playing_one(c):
     return out
 
 
+UNTAGGED = ("", "und", "unk", "mul", "zxx")
+
+
 def _choose(streams, selected, language="en"):
     """The subtitle stream to follow: the one being shown if it is text, else a full (not forced) track in the
-    companion's language, else any full text track. A forced track carries only foreign-language lines.
+    companion's language, else a full track with no language given (usually the film's own). Never a track in
+    another language: a release whose only text subtitles are Arabic, Czech and so on (its English ones are
+    pictures, PGS) used to be followed in Arabic, so nothing ever landed; now nothing is chosen and the film is
+    listened to instead. A forced track carries only foreign-language lines.
     """
 
     def text(s):
@@ -489,9 +495,9 @@ def _choose(streams, selected, language="en"):
     lang = (language or "en")[:2].lower()
     full = [s for s in usable if not s["forced"]]
     for pool in (
-        [s for s in full if s["lang"][:2] == lang and not s["hi"]],
-        [s for s in full if s["lang"][:2] == lang],
-        full,
+        [s for s in full if s["lang"][:2].lower() == lang and not s["hi"]],
+        [s for s in full if s["lang"][:2].lower() == lang],
+        [s for s in full if s["lang"].strip().lower() in UNTAGGED],
     ):
         if pool:
             return pool[0]
@@ -1735,8 +1741,11 @@ def main():
         except ValueError as exc:
             print("server:", exc)
             return
+        import companion_viewing as viewing
+
         for row in rows:
-            raw, why = subtitles(c, row)
+            # the title's own server, as the follower reads it (a Jellyfin film asked of Plex answered 404)
+            raw, why = subtitles(viewing.server_for(c, row), row)
             print(
                 f"{_title(row)} at {_mmss(row['position_ms'])} ({row['state']}): "
                 + (
