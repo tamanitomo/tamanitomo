@@ -132,3 +132,27 @@ def test_recently_active_counts_a_stretch_the_sensor_has_not_seen(companion):
     assert dispatch.recently_active(
         companion, NOW, minutes=30
     )  # the stretch alone is enough
+
+
+def test_nothing_unprompted_interrupts_an_open_stretch(companion):
+    entry = {
+        "id": "m1",
+        "target": "telegram",
+        "content": "text",
+        "text": "How did it go at the shop?",
+    }
+    private(companion, start=40, said=3, wrote=2)
+    held = dispatch.verdict(companion, entry, NOW)
+    assert held["action"] == "hold" and "off the record" in held["reason"]
+    urgent = dispatch.verdict(companion, {**entry, "priority": "high"}, NOW)
+    assert "off the record" not in (urgent.get("reason") or "")  # urgent still goes
+    private(companion, start=40, end=1, said=3, wrote=2)  # over: the usual rules again
+    assert "off the record" not in (
+        dispatch.verdict(companion, entry, NOW).get("reason") or ""
+    )
+    private(
+        companion, start=60 * 5, said=60 * 4, wrote=60 * 4
+    )  # left open but long quiet: not a conversation now
+    assert "off the record" not in (
+        dispatch.verdict(companion, entry, NOW).get("reason") or ""
+    )

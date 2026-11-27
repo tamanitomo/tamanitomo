@@ -1,3 +1,10 @@
+## 3.49.1 — Not while you are talking (2026-11-27)
+
+- **Nothing unprompted interrupts a private stretch.** While an off-the-record stretch is open (no end yet, and
+  someone wrote in the last two hours), the dispatcher holds unprompted messages: "you and Robin are talking off
+  the record; it waits until that is over". Each message's own expiry still decides whether it goes later; an urgent
+  one still goes.
+
 ## 3.49.0 — Off the record (2026-11-27)
 
 - **Talk held outside the session store still counts.** A local plugin that answers part of a conversation

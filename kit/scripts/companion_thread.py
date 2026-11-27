@@ -449,6 +449,22 @@ def off_record(c):
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def off_record_open(c, now, within_hours=2):
+    """The off-the-record stretch still going on now (no end yet, someone wrote in the last two hours), or None."""
+    soon = now + dt.timedelta(minutes=1)
+    for stretch in reversed(off_record(c)):
+        if stretch.get("end"):
+            continue
+        times = [
+            _when(c, stretch.get(k))
+            for k in ("last_from_human", "last_from_agent", "start")
+        ]
+        times = [x for x in times if x and x <= soon]
+        if times and (now - max(times)).total_seconds() <= within_hours * 3600:
+            return stretch
+    return None
+
+
 def _when(c, value):
     if not value:
         return None

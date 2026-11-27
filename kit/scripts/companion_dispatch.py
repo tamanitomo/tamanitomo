@@ -151,6 +151,14 @@ def verdict(c, entry, now):
                 "action": "withhold",
                 "reason": f"unprompted {entry.get('content')} waits until you are Friends; until then only when asked",
             }
+    import companion_thread
+
+    if entry.get("priority") != "high" and companion_thread.off_record_open(c, now):
+        # They are talking privately right now: nothing unprompted interrupts; its own expiry decides later.
+        return {
+            "action": "hold",
+            "reason": f"you and {c.human} are talking off the record; it waits until that is over",
+        }
     asleep = outreach.in_quiet_hours(c, now)
     sleeping, up = wearable_says(c, now)
     # Up for the day by the wearable lifts quiet hours the way writing to her does (only in the night's last hours).

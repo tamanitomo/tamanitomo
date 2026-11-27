@@ -465,7 +465,9 @@ part of a conversation privately, outside the session store, records times and c
 `{"stretches": [{"id", "start", "end" (null while open), "last_from_human", "last_from_agent", "from_human",
 "from_agent", "kept" (at most the one line she kept)}]}`. The `thread` sense counts it as talking (a later message
 there is the last one, and her context names the stretch for a day), and so does the dispatcher's "recently
-active" (outreach holds, the sleep window, staying up). Future times and yesterday's stretches change nothing.
+active" (the sleep window, staying up). While a stretch is open (no end, someone wrote in the last two hours)
+unprompted messages hold until it is over; urgent ones still go. Future times and yesterday's stretches change
+nothing.
 
 **Her recall, drilled** (`companion_watch.check_recall`, weekly within the hourly health watch, no model): up to five of the human's own lines (six words or more, at least 30 days old) are sampled from the vault's conversation archive and each is searched by its four most distinctive words through `companion_recall.search`; a line counts as found when a result is the same session within two minutes or carries its words. Two or more misses raise a problem naming the lines' dates. The last verdict is in `state/recall-drill.json`; `companion_watch.py --recall-drill` runs one now. Transcript candidates are fetched in tiers (every word, any two, any one; newest first within each), so old messages that hold all the words are never crowded out by recent one-word matches.
 
