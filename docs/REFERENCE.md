@@ -306,19 +306,36 @@ reason you must reply.
 ### Watching together, live
 
 While you play something on your own server, `companion_watchalong` follows its dialogue line by line
-(Settings → Realism). It runs inside the app; no model is called to follow, only to speak.
+(Settings → Realism). It runs inside the app; following costs no model call. Her story notes (a small call
+of her background model every two minutes of playback) and anything she says do.
 
 - **Where the lines come from**, in order: a subtitle file the server hands out (Plex sidecars; any
   text track on Jellyfin, which extracts embedded ones itself); the film's own embedded text track,
   read with ffmpeg at the film's pace from a little ahead of the playhead; or, with no text track at
   all, the film's sound, heard by faster-whisper (the interpreter Hermes installs for its own voice
-  transcription; `TAMANITOMO_LISTEN_PYTHON` names another). Reading the film is skipped above 20 Mbps
-  so it never crowds your own stream. The server's token reaches ffmpeg through a relay on
-  127.0.0.1, never on a command line.
+  transcription; `TAMANITOMO_LISTEN_PYTHON` names another) on the audio track in her language. A track
+  titled only "Signs / Songs" is passed over like a forced one, and a film whose speech is all in another
+  language is not listened to (the speech model would turn it into confident nonsense). Reading the film
+  is skipped above 20 Mbps (worked out from the streams on Jellyfin, whose sessions do not say) so it
+  never crowds your own stream. The server's token reaches ffmpeg through a relay on 127.0.0.1, never on
+  a command line.
 - **The playhead** comes from the server every five seconds and runs on between reports. A jump of
   more than fifteen seconds is a seek: lines skipped over are never reacted to.
-- **She never sees past the playhead.** Her context while something plays has the last minute or so
-  of dialogue ("On screen now"), and that is all.
+- **She never sees past the playhead.** Her context while something plays ("On screen now") has the story
+  so far, her newest notes and the last minute or so of dialogue, all up to the playhead.
+- **The story.** Every two minutes of playback, what was said in that stretch becomes one short note on her
+  background model; older notes fold into "the story so far" three at a time. A skip starts a new stretch,
+  a stretch watched again is not noted twice, and the story is kept per title (a film finished tomorrow
+  goes on from where it stopped).
+- **Sight** (`watchalong_sight`, off unless chosen): a few frames of each stretch go with its note, each the
+  keyframe at or before its moment (about a megabyte of the film each), deleted once the note is written.
+  Plex home videos (the Personal Media agent) are never glimpsed. A note may mark a standout moment on
+  screen, offered to her at the same pace as a line that lands.
+- **When you talk mid-film** (with sight on), her reply first asks for a note on the stretch since the last
+  one and waits a few seconds for it (12 at most), so what you mean by "that jump" is something she saw.
+- **Afterwards.** For four hours her context has what you just watched, its whole story and what she said;
+  the story goes into `companion-life/watchalong.jsonl` (her chapters and "on this day" read it), the next
+  episode of a show starts with the last one's, and a binge (autoplay) remembers every episode.
 - **Speaking up** (`watchalong`): `off`, `quiet` (only when you talk to her), `moments`, `occasional`,
   `commentary`, or `auto` (occasional on a hosted chat model, commentary on a local one). Lines that
   land (a confession, a promise, a goodbye, a gasp in the hearing-impaired track) are scored without a

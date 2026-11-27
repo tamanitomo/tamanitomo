@@ -1,3 +1,10 @@
+## 3.42.9 — The docs say what watching together does now (2026-11-27)
+
+- README, Reference and Architecture described watching together as dialogue only ("the last minute of
+  dialogue, and that is all"; "no model is called to follow"). They now describe the story notes, sight, the
+  mid-film catch-up, standout moments, "just watched", the watching log and binges, the subtitle and audio
+  language rules and the heavy-file guard.
+
 ## 3.42.8 — Dead code out (2026-11-27)
 
 - A scan of the whole repository (kit, app, tools, tests, web pages, docs) for module-level names nothing refers to

@@ -145,9 +145,14 @@ While the human plays something on their own media server, the app follows its
 dialogue line by line (`companion_watchalong`, a thread per companion in the app's
 process): subtitles the server hands out, the film's own embedded track read at the
 film's pace, or its sound heard by a speech model, matched to a playhead carried
-forward between the server's reports. The last minute of dialogue, never anything past
-the playhead, becomes her "On screen now" section, and at lines that land she may say
-something on her own through the watch, a wearable, a chat or the TV (Jellyfin).
+forward between the server's reports. Every two minutes of playback a note on that stretch
+(its dialogue and, with sight on, a few keyframes from behind the playhead) is written on her
+background model and folded into the story so far. The story, the newest notes and the last
+minute of dialogue, never anything past the playhead, become her "On screen now" section; a
+human message mid-film asks for a note on the stretch since the last one first. At lines that
+land, or a standout moment a note saw, she may say something on her own through the watch, a
+wearable, a chat or the TV (Jellyfin). When it ends, the whole story goes into her watching log,
+where the chapters and "on this day" find it.
 
 A conversation's first turn carries the whole continuity snapshot and later
 turns only the sections whose digest it has not seen. Some sections carry their

@@ -167,7 +167,7 @@ Run multiple completely independent companions side-by-side on a single install,
 <td width="50%" valign="top">
 
 ### 🎬 Watching Together
-Play something on your own Plex or Jellyfin and she follows the dialogue as it is spoken, from its subtitles or by listening, and never knows anything past where you are. Now and then she may say something on her own: a buzz and a few words on your watch, a line on the TV (Jellyfin), a message in your chat. How often is yours to choose.
+Play something on your own Plex or Jellyfin and she follows the dialogue as it is spoken, from its subtitles or by listening, and never knows anything past where you are. She keeps the story as it plays, and can glimpse the screen too, so the fight with no words in it is something she saw: talk about anything you have watched so far, or about the ending afterwards, and it becomes part of her memory of your life together. Now and then she may say something on her own: a buzz and a few words on your watch, a line on the TV (Jellyfin), a message in your chat. How often is yours to choose.
 
 </td>
 <td width="50%" valign="top">
