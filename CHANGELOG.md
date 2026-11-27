@@ -1,3 +1,16 @@
+## 3.48.0 — "How did it go at the bookshop?" (2026-11-27)
+
+- **Where they have been today.** A client may write `ambient/outings.json` (today's visits: place, kind, town,
+  arrival and departure times; never coordinates). Her context carries it all day, not only for the 45 minutes an
+  arrival stays news, so she can bring a place up hours later. Arrivals and departures read richer too: the kind of
+  place, its town, and the shops next door when a phone cannot tell them apart ("got to Pinecone Books (a bookstore
+  in Greensboro; or next door: Larkspur Tea)").
+- **`follow_ups`: gentle or eager.** Gentle (the default) notices lightly and never questions. Eager is for someone
+  who wants the asking, because it helps them remember to share their day and to answer: she asks how it went and
+  whether they found what they went for, is curious, asks to see places she has never seen, brings them up even
+  hours later, and takes an unheard-about outing as a good reason to message. Settings, under the little things she
+  notices.
+
 ## 3.47.0 — She stays up with you (2026-11-27)
 
 - Her wind-down ran once, twenty minutes before her quiet hours, and put her to bed whatever was happening: a human

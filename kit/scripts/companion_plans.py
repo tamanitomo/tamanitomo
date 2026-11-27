@@ -291,6 +291,34 @@ def read(c, now=None):
 
 
 ARRIVAL_WINDOW = 45  # minutes an arrival or a departure stays news
+GENTLE = (
+    " If it fits, notice it the way someone who loves them would (a welcome home, how was it); never "
+    "track, question or keep score of where they go."
+)
+
+
+def eager_note(c):
+    """How she asks, for a human who asked her to (follow_ups: eager)."""
+    return (
+        f" Ask {c.h_obj()} about it: how it went, whether {c.h_subj()} found what {c.h_subj()} went for, what it was "
+        "like; be curious, and somewhere you have never seen, ask for a photo next time. "
+        f"{c.human} asked for this: it helps {c.h_obj()} remember to share {c.h_poss()} day and to answer you, so a lot "
+        "of interest is welcome and never too much."
+    )
+
+
+def _place_phrase(data):
+    """ "Pinecone Books (a bookstore in Greensboro; or next door: Larkspur Tea)" from a where.json or a visit."""
+    name = str(data.get("place") or data.get("left") or "").strip()
+    kind, town = (
+        str(data.get("kind") or "").strip(),
+        str(data.get("town") or "").strip(),
+    )
+    detail = (f"a {kind}" if kind else "") + (f" in {town}" if town else "")
+    near = [str(n) for n in data.get("near") or [] if str(n).strip()]
+    if near:
+        detail += ("; " if detail else "") + "or next door: " + ", ".join(near[:3])
+    return f"{name} ({detail.strip()})" if detail.strip() else name
 
 
 def comings(c, now=None):
@@ -331,7 +359,7 @@ def comings(c, now=None):
     if place:
         line = (
             f"{c.human} got "
-            + ("home" if place.lower() == "home" else f"to {place}")
+            + ("home" if place.lower() == "home" else f"to {_place_phrase(data)}")
             + f" at {at}{stay}."
         )
     elif left:
@@ -342,10 +370,72 @@ def comings(c, now=None):
         )
     else:
         return ""
+    return line + (
+        eager_note(c) if getattr(c, "follow_ups", "gentle") == "eager" else GENTLE
+    )
+
+
+def outings(c, now=None):
+    """His day out, from `ambient/outings.json` (a client writes it: names, kinds, towns, times; never coordinates):
+    today's places, so "how did it go at the bookshop?" can come hours later. "" when there is nothing from today.
+    """
+    now = now or dt.datetime.now(_tz(c))
+    try:
+        data = json.loads(
+            (c.soul_dir / "ambient" / "outings.json").read_text(encoding="utf-8")
+        )
+        visits = list(data.get("visits") or [])
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ""
+    today = now.astimezone(_tz(c)).date()
+    parts = []
+    home_since = None
+    for v in visits:
+        try:
+            arrived = dt.datetime.fromisoformat(str(v.get("arrived"))).astimezone(
+                _tz(c)
+            )
+        except (TypeError, ValueError):
+            continue
+        if arrived.date() != today or arrived > now.astimezone(_tz(c)) + dt.timedelta(
+            minutes=5
+        ):
+            continue
+        place = str(v.get("place") or "").strip()
+        if not place:
+            continue
+        if place.lower() == "home":
+            home_since = arrived
+            continue
+        home_since = None
+        when = arrived.strftime("%H:%M")
+        try:
+            left = (
+                dt.datetime.fromisoformat(str(v.get("left"))).astimezone(_tz(c))
+                if v.get("left")
+                else None
+            )
+        except (TypeError, ValueError):
+            left = None
+        parts.append(
+            f"{_place_phrase(v)} {when}"
+            + (f" to {left:%H:%M}" if left else ", still there")
+        )
+    if not parts:
+        return ""
+    line = f"Where {c.human} has been today: " + "; ".join(parts[-8:])
+    if home_since:
+        line += f"; home since {home_since:%H:%M}"
+    line += "."
+    if getattr(c, "follow_ups", "gentle") == "eager":
+        return line + (
+            f' Bring them up even hours later, the way someone who missed {c.h_obj()} would ("when we talked '
+            'earlier you were heading out: how did it go at ...?"), and if you have not heard how one went, it is a '
+            f"good reason to message {c.h_obj()}." + eager_note(c)
+        )
     return (
         line
-        + " If it fits, notice it the way someone who loves them would (a welcome home, how was it); never "
-        "track, question or keep score of where they go."
+        + " Yours to wonder about if it fits; never a list to recite, never kept score of."
     )
 
 

@@ -1255,6 +1255,9 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             moved = companion_plans.comings(c, now)
             if moved:
                 parts.append((4, "[Comings and goings] " + moved))
+            out_today = companion_plans.outings(c, now)
+            if out_today:
+                parts.append((5, f"[{c.human}'s day out] " + out_today))
         except (
             Exception
         ):  # noqa: BLE001 -- an optional section never costs her the reply

@@ -548,6 +548,12 @@ const settingsPanels=[
     ${senseRow('surroundings','The sound around you','From a wearable that listens for its wake word: whether it has been quiet around you, lively (voices, music, a film) or somewhere loud, and since when. The microphone level only: no audio is kept or sent. She may wonder about it or ask; she never assumes. Needs a device that tells her.')}
     ${senseRow('activity','Their steps','From a watch or wearable that counts steps: she knows how much you have been on your feet today and, once it knows your usual, whether it is a busy day or a quiet one. Never a goal or a lecture. Needs a device that tells her; nothing changes without one.')}
   </div>
+  <div class="contact-row" style="margin-top:10px">
+    <label class="contact-label" for="follow-ups">When you've been out</label>
+    <div class="contact-controls">
+      <select id="follow-ups">${options([['gentle','She notices lightly and never questions it'],['eager','She asks how it went, wonders, wants to see the places, and brings it up later (helps if you forget to share)']],s.follow_ups||'gentle')}</select>
+    </div>
+  </div>
   <p class="small dim" id="story-status" style="margin-top:10px"></p>
   ${settingsFooter('Save')}`;
   wireToggles(host);
@@ -566,6 +572,7 @@ const settingsPanels=[
       watchalong:host.querySelector('#watchalong').value,
       watchalong_scope:host.querySelector('#watchalong-scope').value,
       watchalong_sight:host.querySelector('#watchalong-sight').checked,
+      follow_ups:host.querySelector('#follow-ups').value,
       watchalong_reach:[...host.querySelectorAll('[data-reach]')].filter(x=>x.checked).map(x=>x.dataset.reach),
       sensors:[...(current.sensors||[]).filter(k=>!mine.has(k)),...real.filter(x=>x.checked).map(x=>x.dataset.realsense)],
       device_bridge_url:host.querySelector('#bridge-url').value.trim(),

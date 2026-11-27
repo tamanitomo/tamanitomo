@@ -204,6 +204,44 @@ class PlanTests(unittest.TestCase):
             )
             self.assertNotIn("Their word", out)
 
+    def test_a_place_found_by_its_stop_and_eager_follow_ups(self):
+        where = self.c.soul_dir / "ambient/where.json"
+        where.write_text(json.dumps({"place": "Pinecone Books", "since": on(5, 14, 18).isoformat(), "from": "out",
+                                     "kind": "bookstore", "town": "Greensboro", "near": ["Larkspur Tea"]}),
+                         encoding="utf-8")  # fmt: skip
+        text = plans.comings(self.c, on(5, 14, 30))
+        self.assertTrue(text.startswith("Robin got to Pinecone Books (a bookstore in Greensboro; or next door: "
+                                        "Larkspur Tea) at 14:18."), text)  # fmt: skip
+        self.assertIn(
+            "never track, question or keep score", text
+        )  # gentle, the default
+        self.c.follow_ups = "eager"
+        text = plans.comings(self.c, on(5, 14, 30))
+        self.assertIn("how it went", text)
+        self.assertIn("photo next time", text)
+        self.assertNotIn("never track", text)
+
+    def test_his_day_out_is_there_all_day(self):
+        outings = self.c.soul_dir / "ambient/outings.json"
+        outings.write_text(json.dumps({"visits": [
+            {"place": "Old Mill Diner", "arrived": on(4, 12, 0).isoformat(), "left": on(4, 13, 0).isoformat()},
+            {"place": "Pinecone Books", "kind": "bookstore", "town": "Greensboro",
+             "arrived": on(5, 14, 18).isoformat(), "left": on(5, 14, 43).isoformat()},
+            {"place": "Home", "arrived": on(5, 15, 13).isoformat(), "left": None},
+        ]}), encoding="utf-8")  # fmt: skip
+        text = plans.outings(self.c, on(5, 21, 30))
+        self.assertTrue(text.startswith("Where Robin has been today: Pinecone Books (a bookstore in Greensboro) "
+                                        "14:18 to 14:43; home since 15:13."), text)  # fmt: skip
+        self.assertNotIn("Old Mill Diner", text)  # yesterday's
+        self.assertIn("never a list to recite", text)
+        self.c.follow_ups = "eager"
+        text = plans.outings(self.c, on(5, 21, 30))
+        self.assertIn("how did it go at", text)
+        self.assertIn("good reason to message", text)
+        self.assertEqual(
+            plans.outings(self.c, on(6, 9, 0)), ""
+        )  # a new day: nothing yet
+
     def test_comings_and_goings(self):
         where = self.c.soul_dir / "ambient/where.json"
         where.write_text(json.dumps({"place": "Home", "since": on(5, 17, 40).isoformat(), "from": "out",

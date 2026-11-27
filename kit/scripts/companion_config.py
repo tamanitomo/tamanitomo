@@ -362,6 +362,10 @@ class Companion:
     # the small hours while they are still talking to her, so she goes to bed after they do and sleeps in after a
     # late night. Off: she goes to bed at the start of her quiet hours, as before.
     stay_up: bool = True
+    # Where the human has been (a phone or wearable writing where.json / outings.json): "gentle" notices it lightly
+    # and never questions it; "eager" asks how it went, wonders, wants to see the places, and brings it up hours
+    # later. Eager is for someone who wants the asking: it helps them remember to share their day.
+    follow_ups: str = "gentle"
     # Per-content-type permission for unprompted sends: yes | ask | no.
     # "ask" means the companion may offer, never attach unasked.
     content_permissions: dict = dataclasses.field(default_factory=dict)
@@ -639,6 +643,8 @@ class Companion:
             raise ValueError("sleep_grace_minutes must be between 0 and 240")
         if not isinstance(self.stay_up, bool):
             raise ValueError("stay_up must be true or false")
+        if self.follow_ups not in ("gentle", "eager"):
+            raise ValueError("follow_ups must be gentle or eager")
         if not isinstance(self.adaptive_quiet, bool):
             raise ValueError("adaptive_quiet must be true or false")
         if not isinstance(self.content_permissions, dict):
