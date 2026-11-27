@@ -1,3 +1,10 @@
+## 3.42.3 — Background calls keep a record of their tokens (2026-11-27)
+
+- The kit's own model calls (watching together: notes, glimpses, her reactions; the local pulse and reflection;
+  the Models page's probe) make no Hermes session, so a spend read from Hermes's sessions alone (a budget, a
+  governor) never saw them. Each now adds one line to `state/worker-usage.jsonl`: when, what for, the provider and
+  model, the tokens in and out. Kept 90 days; a failure to write it never fails the call.
+
 ## 3.42.2 — The scene it ended on is in the story (2026-11-27)
 
 - The stretch a film or an episode stopped in (up to two minutes since the last note, and often the scene it

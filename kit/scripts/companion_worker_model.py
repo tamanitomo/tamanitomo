@@ -15,6 +15,7 @@ owns the session for is reached through `companion_text_provider`.
 """
 
 from __future__ import annotations
+import datetime as dt
 import json
 import os
 import pathlib
@@ -23,6 +24,54 @@ import subprocess
 import companion_platform as cp
 
 TIERS = ("loops", "reflection", "chat")
+# Each call's tokens, kept beside her state: these calls make no Hermes session, so a spend that reads Hermes's
+# sessions alone (a budget, a governor) never saw them.
+USAGE_KEEP_DAYS = 90
+USAGE_MAX_BYTES = 2_000_000
+
+
+def usage_path(c):
+    return pathlib.Path(c.home) / "state" / "worker-usage.jsonl"
+
+
+def _record(c, what, reply):
+    """One line per call: when, what for, which model, the tokens in and out. Never fails a call."""
+    try:
+        usage = reply.get("usage") or {}
+        tokens_in = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+        tokens_out = int(
+            usage.get("completion_tokens") or usage.get("output_tokens") or 0
+        )
+        if not (tokens_in or tokens_out):
+            return
+        row = {
+            "at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "what": str(what)[:60],
+            "provider": str(reply.get("provider") or ""),
+            "model": str(reply.get("model") or ""),
+            "input": tokens_in,
+            "output": tokens_out,
+        }
+        path = usage_path(c)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+        if path.stat().st_size > USAGE_MAX_BYTES:
+            cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(
+                days=USAGE_KEEP_DAYS
+            )
+            kept = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                try:
+                    if dt.datetime.fromisoformat(json.loads(line)["at"]) >= cutoff:
+                        kept.append(line)
+                except (ValueError, KeyError, TypeError):
+                    continue
+            cp.atomic_write(path, "".join(x + "\n" for x in kept))
+    except (
+        Exception
+    ):  # noqa: BLE001 -- the record is a convenience; the call it records is not
+        pass
 
 
 def resolve(c, tier="loops"):
@@ -200,7 +249,9 @@ def complete(
             },
         )
 
-    return inference.cascade(permitted, attempt)
+    reply = inference.cascade(permitted, attempt)
+    _record(c, what, reply)
+    return reply
 
 
 if __name__ == "__main__":

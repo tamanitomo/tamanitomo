@@ -127,6 +127,30 @@ def test_transient_http_failure_advances_to_secondary_then_local(companion, stat
     assert json.loads(result["content"]) == {"ok": True}
 
 
+def test_each_background_call_is_recorded_with_its_tokens(companion):
+    # these calls make no Hermes session, so a spend read from Hermes alone never saw them
+    with api({}) as (base, _calls):
+        worker.complete(
+            companion, payload(), route(base, "local"), what="Watching together"
+        )
+    rows = [
+        json.loads(line)
+        for line in worker.usage_path(companion)
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert len(rows) == 1
+    assert {k: rows[0][k] for k in ("what", "provider", "model", "input", "output")} == {
+        "what": "Watching together", "provider": "local", "model": "local-model", "input": 2, "output": 3,
+    }  # fmt: skip
+    worker._record(
+        companion, "nothing", {"content": "x"}
+    )  # no usage given: nothing recorded
+    assert (
+        len(worker.usage_path(companion).read_text(encoding="utf-8").splitlines()) == 1
+    )
+
+
 @pytest.mark.parametrize("status", [400, 401])
 def test_invalid_request_or_credentials_do_not_silently_change_provider(
     companion, status
