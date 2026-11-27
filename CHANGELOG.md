@@ -1,3 +1,9 @@
+## 3.42.7 — The model image reviewer has room to think (2026-11-27)
+
+- A model-based image review allowed 400 tokens for its JSON verdict; a thinking model (Claude) could spend that
+  before answering and end mid-JSON, which reads as a failed review. It has 2000 now. (The local detector, the
+  default, is unaffected.)
+
 ## 3.42.6 — "Just now" (2026-11-27)
 
 - What they just watched reads "just now" or "a minute ago" in the first two minutes after it ends, not "0 minutes

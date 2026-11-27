@@ -131,7 +131,8 @@ def review(payload):
                 ],
             }
         ],
-        max_tokens=400,
+        # a thinking model spends part of this before it answers; 400 could end it mid-JSON
+        max_tokens=2000,
         timeout=90,
     )
     text = reply.choices[0].message.content
