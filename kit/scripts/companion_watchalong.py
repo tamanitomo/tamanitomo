@@ -1264,10 +1264,10 @@ class Story:
         self.notes, self.so_far, self.folded = [], "", 0
         self.added = 0  # notes written in this sitting
         self.previously = ""  # the last episode of the same show they watched together
-        self.cast, self.about = (
-            [],
-            "",
-        )  # the characters' names and the show's premise (cast_of)
+        # the characters' names and the show's premise (cast_of)
+        self.cast, self.about = [], ""
+        # the last time they watched this together, a day or more ago (watched_before)
+        self.before = ""
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             self.notes = [
@@ -1514,6 +1514,58 @@ def previously(c, now_playing, now=None):
         story = clean_note(row.get("story"), 600)
         return f"{row.get('title')}: {story}" if story else ""
     return ""
+
+
+def _before_line(c, now_playing):
+    before = watched_before(c, now_playing)
+    if not before:
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+
+        day = before["at"].astimezone(ZoneInfo(c.timezone))
+    except Exception:  # noqa: BLE001
+        day = before["at"]
+    when = f"{day.strftime('%B')} {day.day}, {day.year}"
+    how = "to the end" if before.get("finished") else "part of the way"
+    return f"You watched this together before, {how}, on {when}" + (
+        f": {before['story']}" if before.get("story") else "."
+    )
+
+
+def watched_before(c, now_playing, now=None):
+    """The last time they watched this same title together (a day or more ago), from the whole watching log:
+    {"at", "story", "finished"}, or {}. A film they come back to in a year is one she remembers watching with them.
+    """
+    now = now or dt.datetime.now(dt.timezone.utc)
+    title = _title(now_playing)
+    found = {}
+    try:
+        with log_path(c).open(encoding="utf-8") as f:
+            for line in f:
+                if '"watched"' not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                    when = dt.datetime.fromisoformat(row["at"])
+                except (ValueError, KeyError, TypeError):
+                    continue
+                same = row.get("key") == now_playing.get("key") and row.get(
+                    "server"
+                ) == now_playing.get("server")
+                if (
+                    row.get("event") == "watched"
+                    and (same or row.get("title") == title)
+                    and (now - when).days >= 1
+                ):
+                    found = {
+                        "at": when,
+                        "story": clean_note(row.get("story"), 400),
+                        "finished": row.get("finished"),
+                    }
+    except OSError:
+        return {}
+    return found
 
 
 def _tail_rows(path, size=2_000_000):
@@ -2067,6 +2119,7 @@ class Follower:
         self.story = Story(self.c, current)
         self.story.previously = previously(self.c, current)
         self.story.cast, self.story.about = cast_of(self.view, current)
+        self.story.before = _before_line(self.c, current)
         self.note_from = current["position_ms"]
         self.track = Track(
             parse_subtitles(plan["raw"]) if plan.get("raw") else [], "subtitles"
@@ -2533,6 +2586,7 @@ class Follower:
                 self.story.for_scene(self.now["position_ms"]) if self.story else None
             ),
             "cast": (self.story.cast[:10] if self.story else []),
+            "before": (self.story.before if self.story else ""),
             "said": [
                 {
                     "position_ms": r["position_ms"],
@@ -2587,6 +2641,8 @@ def _render_scene(c, data, story, notes):
     out = [head + f" (on {c.human}'s {data.get('server', 'media')} server)."]
     if data.get("cast"):
         out.append("Characters: " + ", ".join(data["cast"]) + ".")
+    if data.get("before"):
+        out.append(data["before"])
     if story.get("previously"):
         out.append(
             "The episode before, which you watched together: " + story["previously"]

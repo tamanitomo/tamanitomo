@@ -491,7 +491,9 @@ def test_the_characters_come_from_the_server(companion, server):
             {"Name": "C. Actor", "Role": "Captain Ivo / Narrator", "Type": "Actor"}]},
     })  # fmt: skip
     cast, about = wa.cast_of(c, {"server": "jellyfin", "key": "ep9", "what": "episode"})
-    assert cast == ["Juniper Vale", "Captain Ivo"] and about.startswith("In a harbor town")
+    assert cast == ["Juniper Vale", "Captain Ivo"] and about.startswith(
+        "In a harbor town"
+    )
     told = wa.note_messages(c, playing_at(0), (0, 120_000), [], [], "", cast, about)[1][
         "content"
     ]
@@ -818,6 +820,41 @@ def test_a_binge_remembers_each_episode_as_the_next_one_starts(companion, server
         "The story so far, folded."
     )
     assert "The episode before, which you watched together" in wa.scene_now(c)
+
+
+def test_a_film_watched_together_before_is_remembered_when_it_plays_again(
+    companion, server
+):
+    c = connect(companion, server)
+    c.watchalong = "quiet"
+    year_ago = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=370)).isoformat(
+        timespec="seconds"
+    )
+    today = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    rows = [
+        {"event": "watched", "at": year_ago, "title": "Harbor Lights (2019)", "server": "plex", "key": "film-1",
+         "finished": True, "story": "Two clockmakers fall out over a stolen design, then make up on the pier."},
+        {"event": "watched", "at": today, "title": "Harbor Lights (2019)", "server": "plex", "key": "film-1",
+         "finished": False, "story": "Earlier tonight."},
+    ]  # fmt: skip
+    wa.log_path(c).write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+    )
+    before = wa.watched_before(c, playing_at(0))
+    assert (
+        before["story"].startswith("Two clockmakers") and before["finished"] is True
+    )  # not tonight's: a day+
+    f, clock, _asked, _sent = follower(c, {1000.0: playing_at(2_400_000)})
+    run_until(f, clock, 1031.0)
+    scene = wa.scene_now(c)
+    assert (
+        "You watched this together before, to the end, on" in scene
+        and "Two clockmakers fall out" in scene
+    )
+    assert (
+        wa.watched_before(c, {**playing_at(0, key="film-2"), "title": "Another Film"})
+        == {}
+    )
 
 
 def test_a_few_seconds_played_are_not_a_memory(companion, server):

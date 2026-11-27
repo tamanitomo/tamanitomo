@@ -1,3 +1,9 @@
+## 3.44.0 — "We watched this before" (2026-11-27)
+
+- A film or an episode they watched together a day or more ago (any time in the whole watching log, years back)
+  is one she remembers when it plays again: her scene says when, whether they saw it to the end, and its story as
+  she kept it then. Matched by the title's own key on its server, or by its title (a library re-scan changes keys).
+
 ## 3.43.0 — She knows who's who (2026-11-27)
 
 - The note-taker described people only by how they look unless the dialogue named them in that very stretch, so
