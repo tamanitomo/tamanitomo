@@ -1,3 +1,13 @@
+## 3.46.0 — Her words on your screen, for a night alone (2026-11-27)
+
+- What she says on her own mid-film goes where `watchalong_reach` says, every time. Some nights the human watches
+  alone on a laptop and would like to see her words on the screen; with family on the TV they would be
+  embarrassing. Now the screen can be switched on for a while, in addition to the reach: `companion_watchalong.py
+  screen on [--hours N]` (six hours by default) or `screen off`, from a watch, from the human asking her (her scene
+  tells her the state and the command), or by hand. It lapses by itself, so a film with family later is the watch
+  only again. Jellyfin shows her words on the playing screen; Plex has no way to, so there it stays off.
+- Settings explains the switch under the screen's row.
+
 ## 3.45.0 — "The next one's out" (2026-11-27)
 
 - Her viewing sense now has what the two of them have been watching together lately, from the watching log: the

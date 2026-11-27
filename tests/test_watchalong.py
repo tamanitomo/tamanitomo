@@ -906,6 +906,29 @@ def test_what_they_watch_together_and_whether_the_next_episode_is_there(
     assert "- Watching together lately: Night Ferry (2020), stopped at" in text
 
 
+def test_her_words_on_his_screen_only_while_he_has_it_on(companion, server):
+    # his watch by default; the screen too only when he turns it on (watching alone), and it lapses by itself
+    c = connect(companion, server)
+    c.watchalong_reach = ["watch"]
+    c.device_bridge_url = server + "/knock"
+    row = {**playing_at(0), "can_message": True}
+    assert wa.targets(c, row) == ["watch"]
+    assert "screen on" in wa._screen_line(c) and "never with family" in wa._screen_line(
+        c
+    )
+    until = wa.set_screen(c, True, hours=2)
+    assert wa.targets(c, row) == ["watch", "screen"]
+    assert wa.targets(c, {**row, "can_message": False}) == [
+        "watch"
+    ]  # a player that cannot show it: the watch
+    assert "shows on Robin's screen until" in wa._screen_line(
+        c
+    ) and "screen off" in wa._screen_line(c)
+    assert wa.screen_until(c, now=until + 1) == 0  # lapsed: the watch only again
+    wa.set_screen(c, False)
+    assert wa.targets(c, row) == ["watch"]
+
+
 def test_a_few_seconds_played_are_not_a_memory(companion, server):
     c = connect(companion, server)
     c.watchalong = "quiet"

@@ -100,6 +100,9 @@ NOTE_NOW_MIN_MS = 15_000  # a shorter stretch is not worth a note of its own
 NOTE_WAIT_S = 12  # the longest her reply waits for it
 NOTE_ASK_FRESH_S = 30
 CAST_MAX = 14  # characters named to the note-taker, main cast first
+# Her words on the screen he is watching (Jellyfin shows them over the film), switched on for a while when he watches
+# alone and wants to see them there; it lapses by itself, so a film with family later is the watch only again.
+SCREEN_HOURS = 6
 OURS_DAYS = 30  # what they watched together this recently is "what we're watching"
 OURS_SHOWN = 4
 NEXT_REFRESH_S = (
@@ -351,6 +354,35 @@ def frames_dir(c):
 
 def last_watched_path(c):
     return pathlib.Path(c.home) / "state" / "watchalong" / "last.json"
+
+
+def screen_path(c):
+    return pathlib.Path(c.home) / "state" / "watchalong" / "screen.json"
+
+
+def screen_until(c, now=None):
+    """When her words stop showing on his screen too (epoch seconds), or 0 when they do not now."""
+    try:
+        until = float(
+            json.loads(screen_path(c).read_text(encoding="utf-8")).get("until") or 0
+        )
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0.0
+    return until if until > (now or time.time()) else 0.0
+
+
+def set_screen(c, on, hours=SCREEN_HOURS, now=None):
+    """On: her words show on the screen he is watching for the next few hours as well as wherever else they go.
+    Off: not on the screen (unless the reach setting itself says so). Returns when it lapses (0 when off).
+    """
+    path = screen_path(c)
+    if not on:
+        path.unlink(missing_ok=True)
+        return 0.0
+    until = (now or time.time()) + max(0.25, float(hours)) * 3600
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cp.atomic_write(path, json.dumps({"until": until}))
+    return until
 
 
 def note_request_path(c):
@@ -1982,6 +2014,9 @@ def targets(c, now_playing):
             continue
         if want not in out:
             out.append(want)
+    # Switched on for tonight (watching alone): the screen he is watching too.
+    if "screen" not in out and now_playing.get("can_message") and screen_until(c):
+        out.append("screen")
     # A wearable's messages reach the watch too (the bridge mirrors them); asked for both, one to whichever is on.
     if "wearable" in out and "watch" in out:
         out.remove("wearable")
@@ -2770,6 +2805,7 @@ def _render_scene(c, data, story, notes):
         out.append("Characters: " + ", ".join(data["cast"]) + ".")
     if data.get("before"):
         out.append(data["before"])
+    out.append(_screen_line(c))
     if story.get("previously"):
         out.append(
             "The episode before, which you watched together: " + story["previously"]
@@ -2798,6 +2834,33 @@ def _render_scene(c, data, story, notes):
             + "."
         )
     return "\n".join(out)
+
+
+def _screen_line(c):
+    """Whether her words also show on his screen, and the command to change it when he asks."""
+    from companion_platform import terminal_python_command
+
+    command = terminal_python_command(
+        pathlib.Path(__file__).resolve(), "--home", c.home, "screen"
+    )
+    until = screen_until(c)
+    if until:
+        try:
+            from zoneinfo import ZoneInfo
+
+            end = dt.datetime.fromtimestamp(until, ZoneInfo(c.timezone)).strftime(
+                "%H:%M"
+            )
+        except Exception:  # noqa: BLE001
+            end = dt.datetime.fromtimestamp(until).strftime("%H:%M")
+        return (
+            f"What you say on your own also shows on {c.human}'s screen until {end} ({c.h_subj()} turned it on). "
+            f"If {c.h_subj()} asks you to stop (someone is watching with {c.h_obj()}): {command} off"
+        )
+    return (
+        f"What you say on your own reaches {c.h_poss()} watch. If {c.h_subj()} asks to see it on the screen too "
+        f"(watching alone; never with family there): {command} on"
+    )
 
 
 def just_watched(c, now=None):
@@ -2995,11 +3058,24 @@ def main():
         help="what is playing, whether its dialogue can be followed, and the scene",
     )
     sub.add_parser("run", help="follow in the foreground (the app runs this itself)")
+    screen = sub.add_parser(
+        "screen",
+        help="her words on the screen he is watching too, for a while (on), or not (off)",
+    )
+    screen.add_argument("state", choices=["on", "off", "status"])
+    screen.add_argument("--hours", type=float, default=SCREEN_HOURS)
     test = sub.add_parser(
         "lines", help="parse a subtitle file and show the lines that would land"
     )
     test.add_argument("file", type=pathlib.Path)
     args = parser.parse_args()
+    if args.cmd == "screen":
+        c = cc.load(args.home) if args.home else cc.load()
+        if args.state != "status":
+            set_screen(c, args.state == "on", args.hours)
+        until = screen_until(c)
+        print(json.dumps({"screen": bool(until), "until": int(until) or None}))
+        return
     if args.cmd == "lines":
         cues = parse_subtitles(args.file.read_text(encoding="utf-8", errors="replace"))
         for cue in cues:

@@ -509,7 +509,7 @@ const settingsPanels=[
     ${reachRow('watch','Your watch','A buzz and a few words: a light tap, a note, or a playful nudge. Through your device bridge.')}
     ${reachRow('wearable','Something you wear','Shown on a wearable when it is on: a badge, a necklace. Through your device bridge.')}
     ${reachRow('telegram','Telegram','A chat message, so the conversation can carry on there.')}
-    ${reachRow('screen','The TV screen','Jellyfin can show her words on the playing screen. Plex has no way to.')}
+    ${reachRow('screen','The screen, always','Jellyfin can show her words on the playing screen, the TV or a laptop. Plex has no way to. Left off, you can still turn it on for a night alone from your watch (Words on screen) or by asking her; it turns itself off after six hours, so a film with family later is your watch only.')}
   </div>
 
   <div class="section-heading" style="margin-top:20px">
