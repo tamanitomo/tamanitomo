@@ -1,3 +1,10 @@
+## 3.42.1 — A binge remembers every episode (2026-11-27)
+
+- When the next episode started straight after the last (autoplay, a binge), the follower moved on without ending
+  the last one: it was never remembered (no story in her watching log, no "just watched") and the next episode had
+  no "previously". A change of title now ends the last one first, exactly as stopping does.
+- Glimpses left behind by a follower stopped in the middle of a note are cleared when the next one starts.
+
 ## 3.42.0 — A moment she saw can be her moment (2026-11-27)
 
 - Her own words mid-film came only from lines that land, so a fight, a stunt or a kiss with nothing said never

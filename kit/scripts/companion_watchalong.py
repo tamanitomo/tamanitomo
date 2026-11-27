@@ -1839,9 +1839,11 @@ class Follower:
         self.note_from = None  # where the stretch being watched for the next note began
         self.note_job = None
         self.note_asap = False  # her reply asked for a note on the stretch so far
-        self.seen_moment = (
-            None  # a standout moment a note saw, for the follower to consider
-        )
+        # a standout moment a note saw, for the follower to consider
+        self.seen_moment = None
+        shutil.rmtree(
+            frames_dir(c), ignore_errors=True
+        )  # glimpses left by one stopped mid-note
         self.item = None  # the title being followed: (kind, server address, key)
         self.view = c  # the companion as seen from the server that title is on
         self.track = Track([])
@@ -1896,6 +1898,9 @@ class Follower:
                     self._finish()
                 return READ_IDLE_S
             if (current["server"], current.get("base"), current["key"]) != self.item:
+                if self.now is not None:
+                    # straight on to the next (autoplay, a binge): the last one ended all the same
+                    self._end_title()
                 self._start(current)
             first = self.head.reported_at is None
             seek = self.head.update(current["position_ms"], current["state"], at)
@@ -2026,7 +2031,8 @@ class Follower:
         if self.reader is None or not self.reader.is_alive():
             self._read_from(current["position_ms"])
 
-    def _finish(self):
+    def _end_title(self):
+        """The title being followed is over: logged, and remembered when something was watched."""
         self._stop_reader()
         if self.now is not None:
             _log(
@@ -2040,6 +2046,9 @@ class Follower:
             )
             self._remember(self.now)
         self.story, self.note_from = None, None
+
+    def _finish(self):
+        self._end_title()
         self.now, self.item, self.track = None, None, Track([])
         self.head = Playhead()
         self._write_scene(self.clock(), gone=True)

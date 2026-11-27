@@ -707,6 +707,28 @@ def test_when_it_ends_she_remembers_it_and_can_talk_about_it_after(companion, se
     assert wa.previously(c, {**ep2, "show": "Another Show"}) == ""
 
 
+def test_a_binge_remembers_each_episode_as_the_next_one_starts(companion, server):
+    # autoplay goes straight on to the next episode: the last one is remembered, and the next knows it
+    c = connect(companion, server)
+    c.watchalong, c.watchalong_sight = "quiet", True
+    ep1 = {**playing_at(600_000, key="ep-1"), "what": "episode", "show": "Harbor Lights", "season": 1,
+           "episode": 1, "length_ms": 1_440_000}  # fmt: skip
+    ep2 = {**ep1, "key": "ep-2", "episode": 2, "position_ms": 0}
+    f, clock, _asked, _sent = follower(
+        c, {1000.0: ep1, 1300.0: ep2}, fetch=with_video, glimpses=glimpses_into([])
+    )
+    run_until(f, clock, 1310.0)
+    rows = [
+        json.loads(x) for x in wa.log_path(c).read_text(encoding="utf-8").splitlines()
+    ]
+    watched = [r for r in rows if r["event"] == "watched"]
+    assert [r["key"] for r in watched] == ["ep-1"]
+    assert f.story is not None and f.story.previously.endswith(
+        "The story so far, folded."
+    )
+    assert "The episode before, which you watched together" in wa.scene_now(c)
+
+
 def test_a_few_seconds_played_are_not_a_memory(companion, server):
     c = connect(companion, server)
     c.watchalong = "quiet"
