@@ -2449,6 +2449,8 @@ def main():
                     "enabled": enabled(c),
                     "mode": mode_of(c),
                     "reach": getattr(c, "watchalong_reach", None),
+                    "story": story_on(c),
+                    "sight": sight_on(c),
                 }
             )
         )
@@ -2470,7 +2472,16 @@ def main():
                     else f"no dialogue ({why})"
                 )
             )
-        print(scene_now(c) or "(no scene now)")
+            story = Story(c, row)
+            print(
+                f"  story: {len(story.notes)} notes"
+                + (
+                    f", {story.folded} folded into the story so far"
+                    if story.folded
+                    else ""
+                )
+            )
+        print(scene_now(c) or just_watched(c) or "(no scene now)")
         return
     if not enabled(c):
         sys.exit(

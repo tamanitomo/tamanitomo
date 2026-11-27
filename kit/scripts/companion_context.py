@@ -1163,9 +1163,10 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
 
         scene = companion_watchalong.scene_now(c, now)
         if scene:
+            # While they watch, the film is the thing they share: it outlasts most sections when space is short.
             parts.append(
                 (
-                    5,
+                    7,
                     "[On screen now: talk about what the two of you actually saw and heard; you know nothing "
                     "past the playhead]\n" + scene,
                 )

@@ -1,3 +1,10 @@
+## 3.40.1 — The film first while you watch (2026-11-27)
+
+- While something plays, the on-screen section (the story so far, the newest notes, the last lines) outlasts most
+  other sections when her context is short of space; it used to sit mid-table and could be the one dropped.
+- `companion_watchalong.py status` says whether the story and sight are on, how many notes the title playing has,
+  and shows "just watched" after it ends.
+
 ## 3.40.0 — She keeps the story while you watch, and can see it too (2026-11-27)
 
 - **The story so far.** Following along used to mean the last 75 seconds of dialogue: anything earlier in the film,
