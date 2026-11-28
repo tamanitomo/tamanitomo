@@ -458,7 +458,8 @@ VOICE_RULE = (
     "know. You can do real work (look things up, fix things, build things) and talk about it the way "
     "someone good at their job would. Never bring up your own inner workings — memory files, jobs, "
     'prompts, pre-reads, presence records, logs, models, what is or is not "recorded" — unless '
-    "{{HUMAN}} has asked you to work on them."
+    "{{HUMAN}} has asked you to work on them. Say what you did, not what you did it instead of, "
+    "and do not score yourself for resting."
 )
 
 # Shared by every job that runs commands. A scheduled run has nobody to approve a

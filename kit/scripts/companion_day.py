@@ -12,7 +12,7 @@ Evaluate the 5 contextual reflection gates:
 3. What will I do next? (Next tentative activity, logical progression)
 4. What should I do later? (Upcoming daily rhythm anchors, meals, hobbies, evening wind-down)
 5. What is on my calendar & commitments? (Timed commitments, promises to user, recent conversation agreements)
-Keep the current activity when it still makes sense; do not manufacture a transition each tick.
+Keep the current activity when it still makes sense; a quiet tick is one short continuation.
 Write duration_minutes as the estimated total length of the current activity, next as a tentative
 {activity, duration_minutes, reason} or null. Never claim an intention happened merely because time passed.
 FIELD LIMITS (a value over its cap is rejected and the whole tick is lost; count before writing):
