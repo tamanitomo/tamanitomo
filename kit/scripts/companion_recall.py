@@ -129,6 +129,22 @@ def _overlap(text, words):
     return len(_matched(text, words))
 
 
+def _retired_from(rows):
+    """What _retired_evidence finds, from the fact index's retired rows (3.64.0): no ledger read, always complete."""
+    keys, quotes = set(), set()
+    for row in rows:
+        source = re.search(
+            r"session:(\S+) message:(\d+)\b", str(row.get("source") or "")
+        )
+        if source:
+            keys.add(source.groups())
+        for field in ("evidence", "statement"):
+            quote = _quote_key(row.get(field) or "")
+            if len(quote) >= 16:
+                quotes.add(quote)
+    return keys, quotes, True
+
+
 def _retired_evidence(c, active, deadline):
     """Known corrections stop old source quotes reappearing as fresh callbacks.
 
@@ -425,7 +441,11 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     if seconds <= 0:
         out["warnings"].append("recall time budget exhausted")
         return out
-    if implicit:
+    from companion_self import active_index
+
+    # 3.64.0: the small index every ledger write keeps; without it (or stale) the ledger as before, within its bound
+    indexed = active_index(c.human_dir, now)
+    if implicit and indexed is None:
         try:
             if (c.human_dir / "facts.jsonl").stat().st_size > CALLBACK_FACT_BYTES:
                 out["warnings"].append(
@@ -438,7 +458,7 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     seen = set()
     from companion_self import facts
 
-    active = facts(c.human_dir)
+    active = indexed[0] if indexed is not None else facts(c.human_dir)
     for fact in active:
         if time.monotonic() > deadline:
             break
@@ -537,9 +557,12 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     # 3.61.0: the moments she wrote down, her life log and her reflections, for an explicit question.
     if not implicit and time.monotonic() < deadline:
         candidates.extend(_life_hits(c, words, deadline))
-    retired_keys, retired_quotes, corrections_complete = _retired_evidence(
-        c, {fact["id"] for fact in active}, deadline
-    )
+    if indexed is not None:
+        retired_keys, retired_quotes, corrections_complete = _retired_from(indexed[1])
+    else:
+        retired_keys, retired_quotes, corrections_complete = _retired_evidence(
+            c, {fact["id"] for fact in active}, deadline
+        )
     db = c.home / "state.db"
     searched_sessions = False
     returned = (

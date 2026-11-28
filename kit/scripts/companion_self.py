@@ -174,7 +174,76 @@ def _append(path, row, dedupe_id=True, guard=None):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())
+    if path.name == "facts.jsonl":
+        write_active_index(
+            path.parent
+        )  # 3.64.0: every ledger write keeps the index current
     return {"written": True, "entry": row}
+
+
+ACTIVE_INDEX = "facts-active.json"
+
+
+def _ledger_stamp(path):
+    st = pathlib.Path(path).stat()
+    return [st.st_size, st.st_mtime_ns]
+
+
+def write_active_index(root):
+    """3.64.0: the active facts and the retired ones, as of the ledger's last write, for the automatic recall that
+    runs on every turn. It read the whole ledger only up to 2 MB and switched itself off past that, about four years
+    in; the index stays small however long the ledger grows. A reader that finds it stale reads the ledger.
+    """
+    root = pathlib.Path(root)
+    ledger = root / "facts.jsonl"
+    try:
+        stamp = _ledger_stamp(ledger)
+        active = facts(root)
+        ids = {r["id"] for r in active}
+        retired = [
+            {k: r.get(k, "") for k in ("id", "source", "evidence", "statement")}
+            for r in _read(ledger)
+            if r.get("kind") == "human_fact" and r.get("id") not in ids
+        ]
+        atomic_write(
+            root / ACTIVE_INDEX,
+            json.dumps(
+                {"ledger": stamp, "facts": active, "retired": retired},
+                ensure_ascii=False,
+            ),
+        )
+        ignore = (
+            root / ".gitignore"
+        )  # a derived cache: in the backups, not in the vault's history
+        lines = (
+            ignore.read_text(encoding="utf-8").splitlines() if ignore.exists() else []
+        )
+        if ACTIVE_INDEX not in lines:
+            atomic_write(ignore, "\n".join([*lines, ACTIVE_INDEX]) + "\n")
+    except (OSError, ValueError, KeyError):
+        pass  # the ledger is the truth; without the index readers read it
+
+
+def active_index(root, now=None):
+    """(active facts, retired rows) from the index while it matches the ledger, else None. Only reads (a context
+    build writes nothing). A fact that has expired since the index was written counts as retired.
+    """
+    root = pathlib.Path(root)
+    try:
+        data = json.loads((root / ACTIVE_INDEX).read_text(encoding="utf-8"))
+        if data.get("ledger") != _ledger_stamp(root / "facts.jsonl"):
+            return None
+    except (OSError, ValueError, AttributeError):
+        return None
+    now = now or dt.datetime.now(dt.timezone.utc)
+    rows = data.get("facts") or []
+    live = [r for r in rows if not _expired(r, now)]
+    gone = [
+        {k: r.get(k, "") for k in ("id", "source", "evidence", "statement")}
+        for r in rows
+        if _expired(r, now)
+    ]
+    return live, (data.get("retired") or []) + gone
 
 
 def _mkid(prefix, *parts):

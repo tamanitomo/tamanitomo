@@ -1,3 +1,12 @@
+## 3.64.0 — Her facts stay quick to recall for good (2026-11-28)
+
+- **Automatic recall no longer switches itself off as the facts ledger grows.** The callback that runs on every turn
+  read the whole ledger, so it stopped past 2 MB: about four years at the pace of a first six months, while the
+  ledger keeps every correction for good. Every ledger write now keeps a small index of the active facts and the
+  retired ones (`facts-active.json`, stamped with the ledger's size and time, kept out of git as a cache); recall reads
+  it whenever it matches the ledger, so its cost no longer grows with the years, and falls back to the ledger (and
+  its bound) when the index is missing or stale. Recall still writes nothing.
+
 ## 3.63.0 — She knows where she is (2026-11-28)
 
 - **A move to another place or room no longer carries the old location along.** A transition names only what changed
