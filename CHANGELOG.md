@@ -1,3 +1,10 @@
+## 3.59.0 — A loop that runs but writes nothing (2026-11-27)
+
+- **A whole day without a model confirming the present is a health problem, whatever the loops report.** When the
+  present went unconfirmed, the watch stayed quiet while the pulse or the autonomy loop reported "ok" within the hour,
+  so a loop that ran but never confirmed anything kept it quiet for good. A quiet stretch (her night, an unchanged
+  fingerprint) is still healthy; past 24 hours the watch says the loops run but write nothing.
+
 ## 3.58.0 — How we began (2026-11-27)
 
 - **She writes the story of how they began, once.** The first chapters are often written from too little (a backfill

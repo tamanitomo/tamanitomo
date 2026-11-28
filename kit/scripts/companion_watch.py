@@ -44,6 +44,9 @@ from companion_platform import atomic_write
 KIT = pathlib.Path(__file__).resolve().parents[2]
 RENOTIFY_SECONDS = 6 * 3600
 STATE_UNCONFIRMED_HOURS = 3
+STATE_STUCK_HOURS = (
+    24  # 3.59.0: a whole day unconfirmed is a stuck day, whatever the loops report
+)
 LOW_DISK_BYTES = 10_000_000_000  # 3.53.0: a backup stages a few GB of copies; 1 GB was too late to warn
 LEARNING_QUIET_DAYS = (
     14  # 3.57.0: two weeks of conversations with no new fact about the human
@@ -231,8 +234,15 @@ def check_state(c, now, found=None):
             if age <= 1:
                 healthy_refresh = True
                 break
-        if healthy_refresh:
+        if healthy_refresh and hours <= STATE_STUCK_HOURS:
             return []
+        if healthy_refresh:
+            # 3.59.0: the loops report ok but none confirmed the present all day: they run and write nothing.
+            return [
+                f"the present has not been confirmed by a model for {hours:.0f} hours "
+                f'(last at {anchor["recorded_at"][:16]}), though its loops report ok: a loop that runs but '
+                f"writes nothing (look at the pulse's and the autonomy loop's latest output)"
+            ]
         return [
             f"the present has not been confirmed by a model for {hours:.0f} hours "
             f'(last at {anchor["recorded_at"][:16]}) and no healthy refresh loop ran recently'
