@@ -408,6 +408,12 @@ class Companion:
     timeline_budget_gb: float = 2.0
     # Computed relationship indicators, enabled by default and user-switchable.
     bars: bool = True
+    # The grain under her days (companion_grain): a mood with a reason or none, and
+    # how a session of something went. Rare and seeded; off turns it all off.
+    grain: bool = True
+    # A low two or three days about every 28 (lower energy, a little short-tempered,
+    # wanting comfort), seeded from this config. Off unless switched on.
+    mood_cycle: bool = False
     relationship_progression: str = "subtle"
     relationship_pace: str = "natural"
     # Whether adult imagery is permitted, which is a separate question from whether
@@ -742,6 +748,9 @@ class Companion:
             raise ValueError("Schedule offset must be between 0 and 14 minutes")
         if not isinstance(self.bars, bool):
             raise ValueError("bars must be true or false")
+        for name in ("grain", "mood_cycle"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be true or false")
         if (
             isinstance(self.timeline_budget_gb, bool)
             or not isinstance(self.timeline_budget_gb, (int, float))

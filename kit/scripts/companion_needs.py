@@ -712,6 +712,26 @@ def compute(c, now=None, stage=None):
     live = {"kind": "ordinary"} if mended else day_luck
     effect = _effects(live, older)
     causes = [r for r in [live, *older] if r["kind"] != "ordinary"]
+    try:
+        import companion_grain
+
+        grain = companion_grain.today(
+            c, her_day, now, [r.get("what", "") for r in causes]
+        )
+    except Exception:  # noqa: BLE001 -- the grain is a line, never the needs
+        grain = {}
+    if grain.get("low_day"):
+        # One of her low days: each waking hour costs a little more.
+        effect["energy_rate"] = (
+            effect.get("energy_rate", 0) + companion_grain.DIP_ENERGY_RATE
+        )
+        causes.append(
+            {
+                "kind": "low_day",
+                "what": "one of your low days",
+                "effect": {"energy_rate": companion_grain.DIP_ENERGY_RATE},
+            }
+        )
     since = now - LOOKBACK
     began = dt.datetime.combine(NEEDS_FROM, dt.time(), tzinfo=_tz(c))
     try:
@@ -772,6 +792,7 @@ def compute(c, now=None, stage=None):
         "luck": day_luck,
         "going_on": older,
         "ended": over,
+        "grain": grain,
     }
 
 
@@ -834,6 +855,12 @@ def render(c, state):
             )
             + " It no longer shapes your day."
         )
+    try:
+        import companion_grain
+
+        lines += companion_grain.lines(state.get("grain") or {})
+    except Exception:  # noqa: BLE001
+        pass
     if not lines:
         return ""
     return (

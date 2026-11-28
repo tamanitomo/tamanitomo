@@ -8,6 +8,7 @@ import pytest
 
 import companion_arcs
 import companion_config as cc
+import companion_grain
 import companion_life
 import companion_loops
 import companion_places
@@ -28,6 +29,10 @@ HELPERS = [
     (companion_life, "people_due"),
     (companion_story, "own_occasion"),
     (preread, "morning_line"),
+    (companion_grain, "today"),
+    (companion_grain, "lines"),
+    (companion_grain, "dip"),
+    (companion_grain, "session"),
 ]
 
 

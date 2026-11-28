@@ -363,6 +363,23 @@ you to improve, and never something to say out loud — and that if a long silen
 her out of sorts, that is real and she may say so once as a feeling of hers rather than as something
 owed. The gap saturates at four days rather than climbing forever.
 
+### The grain under her days
+
+`grain` (on by default, with the needs) hands her days material rather than instructions
+(`companion_grain.py`, seeded, nothing stored, no model call): a storyline she just finished
+reads as proud and then a little flat; a week mostly indoors reads as restless on about
+every other day; otherwise a seeded mood about one day in six high-energy (giddy, silly,
+dramatic about small things, grumpy in the funny way), one in eight out of sorts, and rarer
+nostalgic or embarrassed days. Nothing seeded during a cold or after a rough night, and no
+"out of sorts" within 48 hours of an unrepaired rupture. An effortful session (drawing, a
+swim, baking) goes comically badly 15%, can't-get-into-it 10%, ordinary 55%, unusually well
+20%; with people, a bit awkward 10%, flat 15%, fine 50%, good 25%.
+
+`mood_cycle` (off by default) adds a low two or three days about every 28 days, starting up
+to two days early or late, its phase seeded from the config: lower energy, a little
+short-tempered or wanting comfort. Each waking hour of it costs a little more energy. It is
+shown as hers and needing no explanation; it is never a topic.
+
 ---
 
 ## The outbox
