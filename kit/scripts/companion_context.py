@@ -693,6 +693,19 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             )
         parts.append((0, "[This conversation]\n" + " ".join(note)))
 
+    # Her last reply that Hermes replaced with an error notice: the notice is kept out
+    # of what the model is sent, so without this she would not know it never arrived.
+    try:
+        import companion_thread
+
+        failed = companion_thread.failed_reply_line(
+            c, companion_thread.read(c, now, tail=1)
+        )
+    except Exception:  # noqa: BLE001 -- a line, not the turn
+        failed = ""
+    if failed:
+        parts.append((0, failed))
+
     if c.conversation_handoff:
         cap = b.get("conversation", 0)
         if cap < HANDOFF_MIN_CHARS:

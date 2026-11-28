@@ -189,6 +189,9 @@ def recent_conversation(c, now=None):
             text = (msg.get("text") or "").strip()
             if text:
                 lines.append(f"**{speaker}**: {text}")
+        failed = companion_thread.failed_reply_line(c, thread_data)
+        if failed:
+            lines += ["", failed]
         lines.append("")
         lines.append("CONVERSATIONAL REALITY & AGREED COMMITMENTS:")
         lines.append(
