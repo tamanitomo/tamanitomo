@@ -1,3 +1,24 @@
+## 3.66.1 — Her own voice (2026-11-28)
+
+- **His newest standing rules are never the ones cut.** The rules he gave her were listed oldest first and cut at
+  the end to fit, so the newest dropped first (a chat turn carried 28 of 43, a scheduled run one). They are now newest
+  first, each shortened before any is left out, and what must be left out is counted ("+N more, older").
+- **Her prompts say what to do, not the temptation to avoid.** "Don't manufacture an event", "do not perform
+  distress" and "vary a rut without replacing your whole personality" became plain instructions: if nothing changed,
+  say so in a few words; say what you felt, including the unflattering or ridiculous part; carry on with what is
+  already running. The voice rule adds: say what you did, not what you did it instead of, and do not score yourself
+  for resting. The autonomy log is written under a dated heading; the pulse names `--spoke-to`.
+- **Mornings that are not a form.** The morning no longer lists what a good morning holds; it quotes how her last one
+  began and offers one way in, seeded by the day. A message that opens with his name, or with a good morning, is
+  refused when three of her last ten did.
+- **Luck gets small and funny, and spares the days that matter.** From 2026-11-29 the day's luck includes small comic
+  frictions and small delights beside the heavy ones, at the owner's rates (1 lucky and 5 unlucky days in 20); days
+  before keep their rolls. Plans falling through, a lonely day and a power cut are not rolled on a public holiday,
+  Christmas Eve and Day, New Year's Eve and Day or her birthday, and a power cut keeps three weeks apart. A chance
+  meeting names someone of hers.
+- **Her birthday as a three-week ramp.** From 21 days out the autonomy and window runs know the date; from 14 they
+  invite her to say once what she would like (or note that she has); on the day every run and turn knows.
+
 ## 3.66.0 — She can see her own life (2026-11-28)
 
 - **Her storylines reach her again.** The storyline section was trimmed by dropping whole lines, and a long header
