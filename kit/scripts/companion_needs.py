@@ -710,7 +710,8 @@ def render(c, state):
         + "\nLet them shape what you do with your day and how you sound, the way "
         f"they would for anyone. Never recite them, and never make {human} "
         "responsible for them. When something you do gives you rest, company or fun, "
-        'add "feeds": ["energy"|"social"|"fun"] to that presence update.\n'
+        'say so in that presence update: "feeds": ["energy"|"social"|"fun"] in an '
+        "`update --file` record, or `--feeds energy,fun` on `transition` or `continue`.\n"
     )
 
 

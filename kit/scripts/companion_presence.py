@@ -1145,6 +1145,7 @@ def continue_scene(
     anchor="",
     decision="",
     reason="",
+    feeds=None,
 ):
     """Nothing has changed: the same scene, one short continuation.
 
@@ -1160,6 +1161,8 @@ def continue_scene(
         rec["asleep"] = asleep
     if delay_reason:
         rec["delay_reason"] = delay_reason
+    if feeds:
+        rec["feeds"] = list(feeds)
     rec.update({"text": text_, "activity_change": "continue"})
     choice = _routine_choice(c, now, rec, anchor, decision, reason)
     if choice:
@@ -1285,6 +1288,7 @@ def transition_scene(
     room="",
     new_place=None,
     with_=None,
+    feeds=None,
 ):
     """A real change. Only what changed is named; `update` still applies every rule."""
     now = now or dt.datetime.now(ZoneInfo(c.timezone))
@@ -1321,6 +1325,9 @@ def transition_scene(
         rec["new_place"] = new_place
     if with_ is not None:
         rec["with"] = with_
+    if feeds:
+        # What this hour gave her, checked by `update` exactly as in a written record.
+        rec["feeds"] = list(feeds)
     if outfit is not None:
         rec["outfit"] = outfit
     if mood:
@@ -1499,6 +1506,11 @@ def write_emotive(c, now=None):
     return path
 
 
+def _feeds_arg(values):
+    """`--feeds energy,fun` or `--feeds energy --feeds fun`, as the list a record holds."""
+    return [x.strip() for v in values or () for x in str(v).split(",") if x.strip()]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=pathlib.Path)
@@ -1526,6 +1538,12 @@ def main():
     ct.add_argument("--decision", choices=("", "follow", "defer"), default="")
     ct.add_argument(
         "--reason", default="", help="why, when you are missing a commitment"
+    )
+    ct.add_argument(
+        "--feeds",
+        action="append",
+        default=None,
+        help="what this gave you: energy, social or fun (comma-separated or repeated)",
     )
     tr = sub.add_parser(
         "transition",
@@ -1565,6 +1583,12 @@ def main():
         dest="with_",
         default=None,
         help="who you are with now, comma-separated ids or names; empty for nobody",
+    )
+    tr.add_argument(
+        "--feeds",
+        action="append",
+        default=None,
+        help="what this gave you: energy, social or fun (comma-separated or repeated)",
     )
     pm = sub.add_parser(
         "promise",
@@ -1615,6 +1639,7 @@ def main():
             anchor=args.anchor,
             decision=args.decision,
             reason=args.reason,
+            feeds=_feeds_arg(args.feeds),
         )
     elif args.action == "transition":
         out = transition_scene(
@@ -1646,6 +1671,7 @@ def main():
                 if args.with_ is None
                 else [x.strip() for x in args.with_.split(",") if x.strip()]
             ),
+            feeds=_feeds_arg(args.feeds),
         )
     else:
         data = json.loads(args.file.read_text(encoding="utf-8"))

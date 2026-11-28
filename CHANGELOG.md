@@ -1,3 +1,11 @@
+## 3.65.2 — What an hour gave her, from the short forms too (2026-11-28)
+
+- **`transition` and `continue` take `--feeds`.** Her needs fill from what she says an hour gave her (rest, company
+  or fun), but only a written `update --file` record could say it: the short forms refused `--feeds` as an unknown
+  argument, so the record failed, was retried without it, and a swim or an afternoon out fed nothing. Both now take
+  `--feeds energy,fun` (comma-separated or repeated), checked by the same rule as a written record and recorded the
+  same way. The pulse prompt and her needs line name both ways.
+
 ## 3.65.1 — A line is never the run (2026-11-28)
 
 - **Her needs and the week's line can no longer cost a pre-read.** A pre-read that fails leaves its job's script

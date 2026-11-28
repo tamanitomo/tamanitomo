@@ -526,6 +526,58 @@ class TestFeedsInPresence:
         with pytest.raises(ValueError, match="feeds"):
             presence.update(companion, self.state(feeds=["affection"]), at(10))
 
+    def test_the_short_forms_say_it_too(self, companion):
+        self.setup(companion)
+        presence.update(companion, self.state(), at(10))
+        presence.transition_scene(
+            companion,
+            "a long swim",
+            "walked over to the pool",
+            "Laps until my arms ached.",
+            location="the pool",
+            feeds=["energy", "fun"],
+            now=at(11),
+        )
+        assert presence.current(companion)["state"]["feeds"] == ["energy", "fun"]
+        presence.continue_scene(
+            companion, "Still floating.", feeds=["energy"], now=at(11, 15)
+        )
+        assert presence.current(companion)["state"]["feeds"] == ["energy"]
+        found = needs._presence_feeds(companion, at(9), at(12))
+        assert sorted(need for _, need in found) == ["energy", "energy", "fun"]
+        with pytest.raises(ValueError, match="feeds"):
+            presence.continue_scene(
+                companion, "Still here.", feeds=["affection"], now=at(11, 30)
+            )
+
+    def test_the_command_line_takes_feeds(self, companion):
+        import subprocess
+
+        self.setup(companion)
+        presence.update(companion, self.state(), at(10))
+        script = ROOT / "kit/scripts/companion_presence.py"
+        base = [sys.executable, str(script), "--home", str(companion.home)]
+        done = subprocess.run(
+            base
+            + ["transition", "--activity", "a long swim", "--reason", "walked over"]
+            + ["--text", "Laps.", "--location", "the pool"]
+            + ["--feeds", "energy,fun", "--feeds", "social"],
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == 0, done.stderr
+        assert presence.current(companion)["state"]["feeds"] == [
+            "energy",
+            "fun",
+            "social",
+        ]
+        refused = subprocess.run(
+            base + ["continue", "--text", "Still here.", "--feeds", "affection"],
+            capture_output=True,
+            text=True,
+        )
+        assert refused.returncode == 1 and "feeds" in refused.stderr
+
 
 def test_home_shows_needs_in_words_only():
     from tests.test_chat_dock import run_browser_contract
