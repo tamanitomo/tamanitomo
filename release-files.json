@@ -338,5 +338,6 @@
   "kit/app/realtime_speech.py",
   "kit/app/static/voice-capture-worklet.js",
   "tests/test_realtime_speech.py",
-  "tests/test_realtime_voice_browser.py"
+  "tests/test_realtime_voice_browser.py",
+  "kit/scripts/companion_received.py"
 ]
