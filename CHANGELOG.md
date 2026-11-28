@@ -1,3 +1,29 @@
+## 3.67.0 — Grain, and other people's side (2026-11-28)
+
+- **The grain under her days.** A new `companion_grain.py`, seeded and stateless, adds a line to the needs block:
+  a storyline she just finished reads as proud that day and a little flat the next; a week spent mostly at home
+  reads as restless on about every other day; otherwise a rare seeded mood (about one day in six high-energy:
+  giddy, silly, dramatic about small things, grumpy in the funny way; one in eight out of sorts; rarer nostalgic or
+  embarrassed). Nothing seeded during a cold or after a rough night, and no "out of sorts" within 48 hours of an
+  unrepaired rupture. An effortful session (drawing, a swim, baking) gets a "how it is going" roll (comically badly
+  15%, can't get into it 10%, ordinary 55%, unusually well 20%); with people, a bit awkward 10%, flat 15%, fine 50%,
+  good 25%. `grain` (on) switches it off.
+- **A low few days a month.** `mood_cycle` (off by default) adds a low two or three days about every 28, starting up
+  to two days early or late, its phase seeded from the config: lower energy, a little short-tempered or wanting
+  comfort, each waking hour costing a little more energy. Shown as hers, needing no explanation; never a topic.
+- **Her people have their own side.** Someone of hers reaches out first on about one day in five (weekly), ten
+  (fortnightly) or twenty (monthly), one person a day at most; unanswered, it carries to the next day and then
+  lapses. A weekly commitment naming them falls through on their side about one time in eight. Three of their
+  usual gaps out of touch reads as drifting apart, and the runs that choose whether to write see friend news she has
+  not yet passed on.
+- **His phrases can become running jokes.** The check-in offers up to three phrases the human used on two or more days
+  lately (never a pet name, filler, machinery, one already kept, or one any standing rule mentions), to keep as a
+  `joke` moment if it has become a bit between them.
+- **Dressed for it.** When it feels cool, cold or wet and nothing warm is on, the full pre-read names a few clean
+  pieces that suit the weather (coats over anything, warm tops, a bottom, shoes), rotating daily. Never a refusal.
+- **Laundry counts clothes.** Swimsuits and a bath towel no longer count as clean tops and bottoms. A record that goes
+  to sleep in a towel, a swimsuit or the bathroom gets a `heads_up` note, never a refusal.
+
 ## 3.66.1 — Her own voice (2026-11-28)
 
 - **His newest standing rules are never the ones cut.** The rules he gave her were listed oldest first and cut at
