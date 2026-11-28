@@ -1,3 +1,10 @@
+## 3.56.0 — The photo diary outlasts its budget (2026-11-27)
+
+- **What the timeline's budget (or its 30-day calendar) drops is only the full picture.** Retention removed each old
+  photo together with its record: when it was taken, where she was, what she wore, how she felt. The record now stays
+  in `image-timeline/kept.jsonl` with a small thumbnail in `image-timeline/kept/` (320 px, about 20 KB a photo), so the
+  diary of her days lasts for decades while the folder stays within its budget.
+
 ## 3.55.0 — Recall for the long run (2026-11-27)
 
 - **An explicit question searches the whole conversation archive, both sides.** Hermes's session store keeps a year

@@ -784,6 +784,34 @@ class BudgetTests(AlbumFixture):
         self.assertNotIn(ids[0], left)
         self.assertIn(ids[-1], left)
 
+    def test_a_dropped_photo_leaves_its_record_and_a_thumbnail(self):
+        """3.56.0: retention took the photo and its record with it (when, where, what she wore, how she felt). For a
+        life kept for decades the record and a small thumbnail stay (kept.jsonl, kept/); only the full picture goes.
+        """
+        old = "d" * 24
+        self.capture(old, self.now - dt.timedelta(days=40), size=600)
+        tl.prune(self.c, self.now)
+        self.assertFalse((tl.root(self.c) / "images" / (old + ".png")).exists())
+        lines = (
+            (tl.root(self.c) / "kept.jsonl").read_text(encoding="utf-8").splitlines()
+        )
+        kept = [json.loads(x) for x in lines]
+        self.assertEqual([r["id"] for r in kept], [old])
+        self.assertEqual(
+            kept[0]["scene"]["state"]["outfit"][0]["description"], "blue pajamas"
+        )
+        self.assertIn("dropped_at", kept[0])
+        thumb = tl.root(self.c) / kept[0]["thumbnail"]
+        from PIL import Image
+
+        with Image.open(thumb) as im:
+            self.assertLessEqual(max(im.size), 320)
+        tl.prune(self.c, self.now)  # nothing twice
+        again = (
+            (tl.root(self.c) / "kept.jsonl").read_text(encoding="utf-8").splitlines()
+        )
+        self.assertEqual(len(again), 1)
+
     def test_with_no_budget_the_calendar_still_bounds_it(self):
         self.capture("a" * 24, self.now - dt.timedelta(days=40))
         self.capture("b" * 24, self.now - dt.timedelta(days=2))

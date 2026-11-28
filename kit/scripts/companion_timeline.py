@@ -127,6 +127,36 @@ def _size(c, row):
     return total
 
 
+def _keep(c, row, names):
+    """3.56.0: retention takes the full picture; the record (when, where, what she wore, how she felt) and a small
+    thumbnail stay, in kept.jsonl and kept/ (about 20 KB a photo), so the photo diary outlasts the budget.
+    """
+    base = root(c)
+    out = dict(row)
+    out["dropped_at"] = now_utc().isoformat(timespec="seconds")
+    first = [row.get("filename")] if row.get("filename") in names else []
+    for name in first + sorted(n for n in names if n not in first):
+        src = base / "images" / name
+        if not src.is_file() or src.is_symlink():
+            continue
+        try:
+            from PIL import Image
+
+            (base / "kept").mkdir(exist_ok=True)
+            thumb = base / "kept" / f"{row['id']}.jpg"
+            with Image.open(src) as im:
+                im.thumbnail((320, 320))
+                im.convert("RGB").save(thumb, "JPEG", quality=72, optimize=True)
+            out["thumbnail"] = f"kept/{row['id']}.jpg"
+        except (
+            Exception
+        ):  # noqa: BLE001 - a thumbnail is a nicety; the record is what must stay
+            pass
+        break
+    with open(base / "kept.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(out, ensure_ascii=False) + "\n")
+
+
 def _drop(c, path, row):
     names = set()
     if row.get("filename"):
@@ -140,11 +170,13 @@ def _drop(c, path, row):
             and not name.startswith(row["id"] + "_")
         ):
             raise ValueError("Unsafe managed image name")
+    _keep(c, row, names)  # 3.56.0: the record and a thumbnail first
+    from companion_media_review import sidecar
+
+    for name in names:
         # Unlinking a symlink removes only the link, never its target.
         image = root(c) / "images" / name
         image.unlink(missing_ok=True)
-        from companion_media_review import sidecar
-
         sidecar(image).unlink(missing_ok=True)
     path.unlink()
 
