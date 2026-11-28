@@ -489,6 +489,26 @@ def _spotify_get(url: str, token: str):
         return None
 
 
+# A track played longer ago than this is not "recently" any more: it is not said.
+PLAYED_WITHIN_HOURS = 24
+
+
+def _played_when(c, value, now):
+    """'earlier today, around 09:40' or 'yesterday, around 21:15' for when a track
+    was played, or "" when it is older than PLAYED_WITHIN_HOURS or unknown."""
+    try:
+        at = dt.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return ""
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=dt.timezone.utc)
+    if not dt.timedelta(0) <= now - at <= dt.timedelta(hours=PLAYED_WITHIN_HOURS):
+        return ""
+    local, today = at.astimezone(now.tzinfo), now.date()
+    day = "earlier today" if local.date() == today else "yesterday"
+    return f"{day}, around {local:%H:%M}"
+
+
 def music(c, now):
     """What the human is listening to on Spotify. Nothing, if Spotify cannot say."""
     st = _spotify_state(c)
@@ -523,10 +543,11 @@ def music(c, now):
                     }
                 rec = _spotify_get(f"{api}/me/player/recently-played?limit=1", token)
                 items = (rec or {}).get("items", [])
-                if items:
+                when = _played_when(c, items[0].get("played_at"), now) if items else ""
+                if items and when:
                     it = items[0].get("track", {})
                     artists = ", ".join(a["name"] for a in it.get("artists", []))
-                    text = f'- {c.human} was recently listening to “{it.get("name")}” by {artists} on Spotify.'
+                    text = f'- {c.human} was listening to “{it.get("name")}” by {artists} on Spotify {when}.'
                     try:
                         legacy = c.soul_dir / "context-music.md"
                         atomic_write(legacy, text + "\n")

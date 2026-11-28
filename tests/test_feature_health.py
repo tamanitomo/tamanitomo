@@ -227,3 +227,43 @@ def test_the_autonomy_prompt_lets_a_find_be_shared():
     assert "do not turn them into outreach" not in text
     assert "telling {{HUMAN}} what you found" in text
     assert "not why you did not write to {{HUMAN}}" in text
+
+
+def _spotify(monkeypatch, played_at):
+    monkeypatch.setattr(sensors, "_spotify_state", lambda c: {"client_id": "x"})
+    monkeypatch.setattr(sensors, "_spotify_token", lambda c, st: "token")
+
+    def get(url, token):
+        if "currently-playing" in url:
+            return None
+        return {
+            "items": [
+                {
+                    "played_at": played_at,
+                    "track": {
+                        "name": "Harbour Lights",
+                        "artists": [{"name": "The Gulls"}],
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(sensors, "_spotify_get", get)
+
+
+def test_a_track_from_this_morning_says_when(companion, monkeypatch):
+    played = (NOW - dt.timedelta(hours=2)).astimezone(dt.timezone.utc)
+    _spotify(monkeypatch, played.isoformat().replace("+00:00", "Z"))
+    text, data = sensors.music(companion, NOW)
+    local = played.astimezone(NOW.tzinfo)
+    day = "earlier today" if local.date() == NOW.date() else "yesterday"
+    assert f"on Spotify {day}, around {local:%H:%M}" in text
+    assert "recently" not in text and data["state"] == "recent"
+
+
+def test_a_track_from_two_days_ago_is_not_recent(companion, monkeypatch):
+    played = (NOW - dt.timedelta(days=2)).astimezone(dt.timezone.utc)
+    _spotify(monkeypatch, played.isoformat().replace("+00:00", "Z"))
+    text, _why = sensors.music(companion, NOW)
+    assert text is None
+    assert not (companion.soul_dir / "context-music.md").exists()
