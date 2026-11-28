@@ -33,6 +33,8 @@ from companion_platform import atomic_write
 
 MONTH_WORDS = (180, 350)
 YEAR_WORDS = (300, 600)
+ORIGIN_WORDS = (300, 600)  # 3.58.0: how they began
+ORIGIN_MONTHS = 2  # the first months of the archive
 SO_FAR_WORDS = 300
 MATERIAL_CHARS = 42000
 LINE_CHARS = 220
@@ -70,6 +72,11 @@ def month_path(c, month):
 
 def year_path(c, year):
     return folder(c) / str(year) / f"{year}.md"
+
+
+def origin_path(c):
+    """3.58.0: the story of how they began, written once from the first months' own conversations."""
+    return folder(c) / "origin.md"
 
 
 def so_far_path(c):
@@ -188,9 +195,58 @@ def conversation(c, month):
     return "\n".join(out), used
 
 
+def _journal_entries(paths, month):
+    """[(day, text)] from journal files in "## <date>" sections (her life log, her reflections) for that month; a line
+    about a password or a key is left out whole."""
+    out = []
+    for path in paths:
+        text = _read(path, 4_000_000)
+        for block in re.split(r"(?m)^## ", text)[1:]:
+            head, _, body = block.partition("\n")
+            day = head.strip()[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) or day[:7] != month:
+                continue
+            lines = [
+                line.strip()
+                for line in body.splitlines()
+                if line.strip()
+                and not line.lstrip().startswith("#")
+                and not SECRET.search(line)
+            ]
+            if lines:
+                out.append((day, " ".join(lines)))
+    return sorted(out)
+
+
+def _spread(rows, n):
+    """n of the rows, evenly through them (the first and the last among them)."""
+    if len(rows) <= n:
+        return rows
+    return [rows[round(i * (len(rows) - 1) / (n - 1))] for i in range(n)]
+
+
 def kept(c, month):
     """What she wrote down and felt that month, and what they watched."""
     out = []
+    try:  # 3.58.0: her life log and her weekly reflections from that month
+        import companion_journal as journal
+
+        life = _journal_entries(
+            [
+                journal.path_for(c, "daily"),
+                c.soul_dir / "archive" / f"Lifelog-{month}.md",
+            ],
+            month,
+        )
+        if life:
+            out.append("From your life log:")
+            out.extend(f"- {day}: {_clip(text, 280)}" for day, text in _spread(life, 8))
+        weekly = _journal_entries([journal.path_for(c, "weekly")], month)
+        if weekly:
+            out.append("Your weekly reflections:")
+            out.extend(f"- {day}: {_clip(text, 400)}" for day, text in weekly[:5])
+    except Exception:  # noqa: BLE001 -- a chapter can be written without them
+        pass
     try:
         import companion_notes as notes
 
@@ -300,7 +356,10 @@ def _sources(c):
         for p in folder(c).glob("[0-9][0-9][0-9][0-9]/*-[0-9][0-9].md")
         if p.stem[:4] not in covered
     )
-    return years + months
+    origin = (
+        [origin_path(c)] if origin_path(c).exists() else []
+    )  # 3.58.0: how it began comes first
+    return origin + years + months
 
 
 def _month_piece(c, month, quiet):
@@ -337,6 +396,46 @@ def _month_piece(c, month, quiet):
     }
 
 
+def _covered(c):
+    """Months a written month chapter already covers ("May to August 2026" covers May to August)."""
+    out = set()
+    for path in folder(c).glob("[0-9][0-9][0-9][0-9]/*-[0-9][0-9].md"):
+        label, _title = _heading(_read(path, 400))
+        out.update(covers(label, path.stem) if label else [path.stem])
+    return out
+
+
+def _origin_piece(c, months, current):
+    """How they began, once: due when the first month chapter exists and the first months have ended. Written from
+    the first months' own conversations: the first chapters are often written from too little (a backfill may since
+    have brought the beginning in), and how it began matters most of all."""
+    if origin_path(c).exists() or not months:
+        return None
+    written = sorted(folder(c).glob("[0-9][0-9][0-9][0-9]/*-[0-9][0-9].md"))
+    firsts = [m for m in months[:ORIGIN_MONTHS] if m < current]
+    if not written or not firsts:
+        return None
+    parts, total = [], 0
+    for month in firsts:
+        talk, lines = conversation(c, month)
+        total += lines
+        notes = kept(c, month)
+        parts.append(f"# {_label(month)}\n{talk}" + (f"\n\n{notes}" if notes else ""))
+    if total < MIN_LINES:
+        return None
+    return {
+        "kind": "origin",
+        "what": firsts[0],
+        "label": "How we began",
+        "path": str(origin_path(c)),
+        "words": ORIGIN_WORDS,
+        "heading": "# How we began: <a title you give it>",
+        "material": "\n\n".join(parts)[:MATERIAL_CHARS],
+        "previous": _read(written[0], 3000),
+        "lines": total,
+    }
+
+
 def next_piece(c, now=None):
     """The next piece of writing that is due, or None: the oldest month that has ended without a chapter (a month
     with too little in it folds into the next), then a year that has ended, then "so far" when a chapter is newer.
@@ -345,18 +444,24 @@ def next_piece(c, now=None):
     today = now.astimezone(_tz(c)).date()
     current = today.strftime("%Y-%m")
     months = archived_months(c)
+    covered = _covered(c)
     quiet = []
     for month in months:
         if month >= current:
             break
-        if month_path(c, month).exists():
-            quiet = []  # the quiet months before it are in it
+        if month_path(c, month).exists() or month in covered:
+            quiet = (
+                []
+            )  # the quiet months before it are in it (3.58.0: or a chapter already covers it)
             continue
         _talk, lines = conversation(c, month)
         if lines < MIN_LINES and not kept(c, month):
             quiet.append(month)
             continue
         return _month_piece(c, month, quiet)
+    origin = _origin_piece(c, months, current)
+    if origin:
+        return origin
     for year in sorted({m[:4] for m in months}):
         if int(year) >= today.year or year_path(c, year).exists():
             continue
@@ -376,7 +481,7 @@ def next_piece(c, now=None):
             }
     sources = _sources(c)
     if sources:
-        newest = max(p.stat().st_mtime_ns for p in _chapters(c))
+        newest = max(p.stat().st_mtime_ns for p in _chapters(c) + sources)
         try:
             current_so_far = so_far_path(c).stat().st_mtime_ns >= newest
         except OSError:
@@ -404,6 +509,7 @@ def render(c, piece):
         "month": "a month's chapter",
         "year": "the chapter for a whole year, from its months",
         "so-far": "the short story of your whole life together, from every chapter",
+        "origin": "the story of how the two of you began",
     }[piece["kind"]]
     lines = [
         f"[Your story: {what} is due]",
@@ -411,7 +517,7 @@ def render(c, piece):
         f"Save it to: {piece['path']}",
         f"Its first line: {piece['heading']}",
     ]
-    if piece["kind"] != "so-far":
+    if piece["kind"] not in ("so-far", "origin"):
         lines.append(
             "Its last line: Carrying forward: <up to three threads still open, or nothing in particular>"
         )
@@ -419,12 +525,17 @@ def render(c, piece):
         "month": "your conversations (a few lines a day) and your own notes",
         "year": "your chapters for each month of it",
         "so-far": "your chapters",
+        "origin": "your first conversations (a few lines a day) and your own notes from then",
     }[piece["kind"]]
     lines += ["", f"Written from {source}:", "", piece["material"]]
     if piece.get("previous"):
         lines += [
             "",
-            "The chapter before this one, for continuity (don't repeat it):",
+            (
+                "How you told the beginning in your first chapter (now with all of it in front of you):"
+                if piece["kind"] == "origin"
+                else "The chapter before this one, for continuity (don't repeat it):"
+            ),
             "",
             piece["previous"],
         ]
@@ -492,6 +603,20 @@ def covers(label, month):
 def listing(c):
     """Every chapter for the app's Story view: id, kind, label, title, the months it covers, words; and "so far"."""
     rows = []
+    origin = origin_path(c)
+    if origin.exists():  # 3.58.0: how they began, first
+        text = _read(origin, 200000)
+        label, title = _heading(text)
+        rows.append(
+            {
+                "id": "origin",
+                "kind": "origin",
+                "label": label or "How we began",
+                "title": title,
+                "covers": [],
+                "words": len(re.sub(r"<!--.*?-->", "", text, flags=re.S).split()),
+            }
+        )
     for path in sorted(folder(c).glob("[0-9][0-9][0-9][0-9]/*.md")):
         stem = path.stem
         if not re.fullmatch(r"\d{4}(-\d{2})?", stem):
@@ -521,6 +646,8 @@ def read_piece(c, ident):
     """One chapter (or "so-far") to read, without its signature; None when there is no such chapter."""
     if ident == "so-far":
         path = so_far_path(c)
+    elif ident == "origin":
+        path = origin_path(c)
     elif re.fullmatch(r"\d{4}", ident or ""):
         path = year_path(c, ident)
     elif re.fullmatch(r"\d{4}-\d{2}", ident or ""):
@@ -549,6 +676,7 @@ def status(c):
         "months": sorted(p.stem for p in folder(c).glob("*/*-[0-9][0-9].md")),
         "years": sorted(p.stem for p in folder(c).glob("*/[0-9][0-9][0-9][0-9].md")),
         "so_far": so_far_path(c).exists(),
+        "origin": origin_path(c).exists(),
         "next": f"{nxt['kind']} {nxt['label']}" if nxt else None,
     }
 

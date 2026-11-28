@@ -1,3 +1,16 @@
+## 3.58.0 — How we began (2026-11-27)
+
+- **She writes the story of how they began, once.** The first chapters are often written from too little (a backfill
+  may since have brought the beginning in), and how it began matters most of all. Once the first month chapter exists
+  and the first months have ended, the story job asks her for `story/origin.md`, written from the first two months'
+  own conversations and her notes from then, with her first chapter shown as how she told it before. "Our story so
+  far" starts from it; the app's Story view, recall and `read_piece("origin")` include it.
+- **A chapter also reads her life log and her weekly reflections** from its month (eight days of the life log spread
+  through the month, up to five reflections; a line about a password or a key is left out whole).
+- **A month an earlier chapter already covers is not asked for again.** A backfill can bring conversations into
+  months that a chapter folded in ("May to August"); that chapter stays hers, and the origin tells the beginning in
+  full.
+
 ## 3.57.0 — The watch notices when she stops learning (2026-11-27)
 
 - **Two weeks of conversations without a new fact about the human is now a health problem.** A companion could learn

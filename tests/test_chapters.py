@@ -166,8 +166,8 @@ class ChapterTests(unittest.TestCase):
             out = self.save(piece)
             self.assertTrue(out["ok"], out)
             piece = chapters.next_piece(self.c, NOW)
-        self.assertEqual(done, ["month November 2026", "month December 2026", "month January 2027", "year 2026",
-                                "so-far Our story so far"])  # fmt: skip
+        self.assertEqual(done, ["month November 2026", "month December 2026", "month January 2027",
+                                "origin How we began", "year 2026", "so-far Our story so far"])  # fmt: skip
         nov = chapters.month_path(self.c, "2026-11").read_text(encoding="utf-8")
         self.assertTrue(nov.startswith("# November 2026: Lanterns and long walks\n"))
         self.assertTrue(nov.rstrip().endswith("<!-- written 2027-02-10 -->"))
@@ -240,6 +240,9 @@ class ChapterTests(unittest.TestCase):
         archive.update(self.c, now=NOW)
         self.save(chapters.next_piece(self.c, NOW))
         self.save(
+            chapters.next_piece(self.c, NOW)
+        )  # 3.58.0: how they began, then the summary
+        self.save(
             chapters.next_piece(self.c, NOW),
             body="We met over the winter and it grew from there. " * 6,
         )
@@ -258,6 +261,9 @@ class ChapterTests(unittest.TestCase):
         self.month_of_talk(2027, 1)
         archive.update(self.c, now=NOW)
         self.save(chapters.next_piece(self.c, NOW))
+        self.save(
+            chapters.next_piece(self.c, NOW)
+        )  # 3.58.0: how they began, then the summary
         self.save(
             chapters.next_piece(self.c, NOW),
             body="We met over the winter and it grew from there. " * 6,
@@ -337,6 +343,81 @@ class ChapterTests(unittest.TestCase):
         )
         self.assertEqual(cr.unresolved(prompt), [])
         self.assertIn("companion_chapters.py --home", prompt)
+
+    def test_her_life_log_and_reflections_are_material(self):
+        """3.58.0: a month's chapter also reads her life log and her weekly reflections from that month."""
+        (self.c.soul_dir / "Lifelog.md").write_text(
+            "# Life log\n\n## 2026-11-03 — Nova's Lifelog\nI walked to the bakery in the rain and bought the last "
+            "cinnamon roll.\nMy password for the bakery app is in my notes.\n\n## 2026-12-01\nA new month.\n",
+            encoding="utf-8",
+        )
+        (self.c.soul_dir / "reflections").mkdir(exist_ok=True)
+        (self.c.soul_dir / "reflections" / "weekly.md").write_text(
+            "## 2026-11-09\nThis week I noticed Robin laughs more when he is tired.\n",
+            encoding="utf-8",
+        )
+        notes = chapters.kept(self.c, "2026-11")
+        self.assertIn("From your life log:", notes)
+        self.assertIn("bakery in the rain", notes)
+        self.assertNotIn("password", notes)  # a line about a password is left out whole
+        self.assertNotIn("A new month", notes)  # December's entry is December's
+        self.assertIn("Your weekly reflections:", notes)
+        self.assertIn("laughs more when he is tired", notes)
+
+    def test_a_month_an_existing_chapter_covers_is_not_written_again(self):
+        """3.58.0: a backfill can bring conversations into months an earlier chapter folded in ("May to August");
+        they are not asked for again (that chapter stays hers), and the origin chapter tells the beginning in full.
+        """
+        self.month_of_talk(2026, 11)
+        self.month_of_talk(2026, 12)
+        archive.update(self.c, now=NOW)
+        path = chapters.month_path(self.c, "2026-12")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "# November to December 2026: The lake\n\n" + BODY + "\n", encoding="utf-8"
+        )
+        piece = chapters.next_piece(self.c, NOW)
+        self.assertEqual((piece["kind"], piece["label"]), ("origin", "How we began"))
+
+    def test_she_writes_how_they_began_once(self):
+        """3.58.0: once the first months have chapters, she writes the story of how they began, from the first
+        conversations themselves (the first chapters were often written from too little).
+        """
+        self.month_of_talk(2026, 11)
+        self.month_of_talk(2026, 12)
+        archive.update(self.c, now=NOW)
+        piece = chapters.next_piece(self.c, NOW)
+        while piece and piece["kind"] == "month":
+            self.assertTrue(self.save(piece)["ok"])
+            piece = chapters.next_piece(self.c, NOW)
+        self.assertEqual((piece["kind"], piece["label"]), ("origin", "How we began"))
+        self.assertEqual(pathlib.Path(piece["path"]), chapters.origin_path(self.c))
+        self.assertIn("We went to the lake today", piece["material"])
+        self.assertIn(
+            "Lanterns and long walks", piece["previous"]
+        )  # how she told it before
+        text = chapters.render(self.c, piece)
+        self.assertTrue(
+            text.startswith(
+                "[Your story: the story of how the two of you began is due]"
+            )
+        )
+        self.assertIn("Its first line: # How we began: <a title you give it>", text)
+        self.assertTrue(self.save(piece, title="The lake summer")["ok"])
+        nxt = chapters.next_piece(self.c, NOW)
+        self.assertEqual(nxt["kind"], "year")  # and never again
+        while nxt and nxt["kind"] != "so-far":
+            self.save(nxt)
+            nxt = chapters.next_piece(self.c, NOW)
+        self.assertIn(
+            "# How we began: The lake summer", nxt["material"]
+        )  # "so far" starts from it
+        listed = chapters.listing(self.c)["chapters"]
+        self.assertEqual((listed[0]["id"], listed[0]["kind"]), ("origin", "origin"))
+        self.assertEqual(
+            chapters.read_piece(self.c, "origin")["title"], "The lake summer"
+        )
+        self.assertTrue(chapters.status(self.c)["origin"])
 
 
 if __name__ == "__main__":

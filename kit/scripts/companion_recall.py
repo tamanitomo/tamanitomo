@@ -173,7 +173,11 @@ def _chapter_hits(c, words, deadline):
     except ImportError:
         return []
     lines = []
-    files = sorted(chapters.folder(c).glob("*/*.md")) + [chapters.so_far_path(c)]
+    files = (
+        [chapters.origin_path(c)]
+        + sorted(chapters.folder(c).glob("*/*.md"))
+        + [chapters.so_far_path(c)]
+    )  # 3.58.0: how they began, too
     for p in files:
         if time.monotonic() > deadline:
             break
