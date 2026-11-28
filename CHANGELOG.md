@@ -1,3 +1,12 @@
+## 3.51.2 — Someone close stays in view longest (2026-11-27)
+
+- **The memory trimmer keeps the people closest longest.** When Hermes's USER.md fills up, the trimmer already kept
+  the relationship over working notes, but among those it kept the newest, so the oldest and most basic went first: a
+  partner's and the children's names, written once, months earlier. An entry about someone close (a partner, the
+  children, family, the pets, a loss) or a health fact is now kept in view longest, whatever its age. If one has to go
+  anyway (the file is full of them), the trimmer's result names it (`moved_core`), so it can be kept as a core fact
+  instead of fading silently.
+
 ## 3.51.1 — What overflowed comes back into view (2026-11-27)
 
 - **A fact only the overflow archive holds is learned again.** When Hermes's USER.md fills up, its oldest entries move to

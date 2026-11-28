@@ -185,12 +185,31 @@ def working_note(entry):
     return len(WORKING_MARKS.findall(entry)) >= 2
 
 
+# The people and facts whose absence breaks the feeling of being known: a partner, the children, the pets, a loss, a
+# health fact. Such an entry is kept in view longest, whatever its age (3.51.2).
+CORE_MARKS = re.compile(
+    r"(?i)\b(wife|husband|spouse|partner|girlfriend|boyfriend|fianc[eé]e?|married|wedding|anniversary|"
+    r"son|sons|daughters?|kids?|children|child|foster|baby|pregnan\w*|"
+    r"mother|mom|father|dad|sister|brother|grandm\w+|grandf\w+|grandparents?|"
+    r"pets?|dogs?|cats?|puppy|kitten|birthday|born|died|passed away|funeral|"
+    r"allerg\w+|intoleran\w+|diagnos\w+|adhd|autis\w+|disab\w+|medication|wheelchair|surgery)\b"
+)
+
+
+def core_entry(entry):
+    """An entry about someone close or a health fact (CORE_MARKS), and not a working note."""
+    return bool(CORE_MARKS.search(entry)) and not working_note(entry)
+
+
 def plan(text, keep_chars, move=None):
     """Which entries stay in the always-loaded file and which go to the archive.
 
-    Kept first: everything that is not a working note, newest first; then working notes,
+    Kept first: entries about someone close or a health fact (core_entry), newest first;
+    then everything else that is not a working note, newest first; then working notes,
     newest first, while there is room. Oldest-first alone moved the relationship out of
-    view (how he likes to be addressed, what a ring means to him) to keep a server's port.
+    view (how he likes to be addressed, what a ring means to him) to keep a server's port,
+    and newest-first among those moved the oldest and most basic out first: a partner's
+    and the children's names, written once, months earlier (3.51.2).
     `move` (entry indices) is an explicit choice instead, for a curated tidy.
     """
     _, items = entries(text)
@@ -208,7 +227,10 @@ def plan(text, keep_chars, move=None):
         or keep_chars <= 0
     ):
         raise ValueError("keep_chars must be a positive integer")
-    order = sorted(range(len(items)), key=lambda i: (working_note(items[i]), -i))
+    order = sorted(
+        range(len(items)),
+        key=lambda i: (working_note(items[i]), not core_entry(items[i]), -i),
+    )
     kept, used = set(), 0
     for i in order:
         size = len(items[i]) + (len(ENTRY_DELIMITER) if kept else 0)
@@ -456,6 +478,11 @@ def archive(
                 "bytes_after": len(after.encode("utf-8")),
                 "archive": str(dest),
             }
+            # A core entry that had to go anyway (the file is full of them) is named, so it
+            # can be recorded as a core fact (always in view) instead of fading silently.
+            moved_core = [preview(e, 120) for e in move if core_entry(e)]
+            if moved_core:
+                result["moved_core"] = moved_core
             if apply:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 # Snapshot the whole file first: an entry that is about to be

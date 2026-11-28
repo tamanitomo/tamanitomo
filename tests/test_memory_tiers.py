@@ -54,6 +54,44 @@ class MemoryTierTests(unittest.TestCase):
         for i in range(40):
             self.assertIn(f"Server {i} ", self.read("USER.md") + archived)
 
+    def test_someone_close_outlasts_newer_entries(self):
+        family = (
+            "- Alex's partner is Sam; their kids are Robin and Jo, and the cat is Miso."
+        )
+        days = [
+            f"- Alex enjoyed walk number {i} along the river, and said it cleared his head."
+            for i in range(40)
+        ]
+        self.write("USER.md", [family] + days)  # the family is the OLDEST entry
+        result = mem.archive(self.c, "USER.md", apply=True)
+        self.assertGreater(result["moved"], 0)
+        self.assertIn("partner is Sam", self.read("USER.md"))
+        self.assertNotIn("moved_core", result)
+        archived = mem.archive_for(self.c, "USER.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "walk number 0 ", archived
+        )  # the oldest ordinary entry went instead
+
+    def test_a_core_entry_that_must_go_is_named(self):
+        close = [
+            f"- Alex's sister number {i} lives far away and calls him on Sundays."
+            for i in range(40)
+        ]
+        self.write("USER.md", close)
+        result = mem.archive(self.c, "USER.md", apply=True)
+        self.assertGreater(result["moved"], 0)
+        self.assertEqual(len(result["moved_core"]), result["moved"])
+        self.assertIn("sister number 0", result["moved_core"][0])
+
+    def test_a_working_note_is_never_core(self):
+        self.assertTrue(mem.core_entry("- Alex's dog is called Miso."))
+        self.assertFalse(
+            mem.core_entry(
+                "- The dog feeder answers at `http://192.168.1.5:8188` (`/home/x/dog.json`)."
+            )
+        )
+        self.assertFalse(mem.core_entry("- Alex likes strong coffee in the morning."))
+
     def test_a_curated_move_takes_exactly_those_entries(self):
         self.write("MEMORY.md", ["- first", "- second", "- third"])
         result = mem.archive(self.c, "MEMORY.md", move=[0, 2], apply=True)
