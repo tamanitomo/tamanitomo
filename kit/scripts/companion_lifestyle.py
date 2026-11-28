@@ -5,6 +5,7 @@ Only authored actions change this state. Time makes an action due, never done.
 
 import copy
 import datetime as dt
+import hashlib
 import json
 import re
 from zoneinfo import ZoneInfo
@@ -471,6 +472,12 @@ def render(c, now, scene=None):
             + ", ".join(unknown[:20])
         )
     lines.append(laundry_status(state, closet))
+    try:
+        suits = suits_now(c, now, scene, closet, state)
+    except Exception:  # noqa: BLE001 -- a shortlist, never the run
+        suits = ""
+    if suits:
+        lines.append(suits)
     last = state["shopping_at"] or policy(c).get("shopping_baseline")
     if not last or now - day.timestamp(last) >= dt.timedelta(days=SHOP_EVERY_DAYS):
         lines.append(
@@ -492,6 +499,138 @@ def render(c, now, scene=None):
             + ", ".join(i["id"] for i in worn)
         )
     return "\n".join(lines)
+
+
+# --- dressed for it ------------------------------------------------------------
+# Nothing said what suits the weather now: the closet reached her as one long JSON
+# list, so a cold, wet day could pass in summer clothes with the coats unworn. A short
+# list of what does, shown only when what she has on does not.
+WARM = re.compile(
+    r"\b(sweater|jumper|wool\w*|puffer|coat|parka|flannel|fleece\w*|long[- ]sleeve\w*|"
+    r"sweatshirt|hoodie|henley|cable|cardigan|turtleneck|boots?|jeans|corduroy|tights|"
+    r"sweatpants|trousers|quarter-zip)\b",
+    re.I,
+)
+SUMMER = re.compile(
+    r"\b(tank|crop\w*|booty|shorts|cut-offs?|sundress|cami\w*|baby tee|halter|"
+    r"backless|open-back|sports bra|sandals?|flip-flops?)\b",
+    re.I,
+)
+RAIN = re.compile(r"\b(rain\w*|drizzle|showers?|storm\w*|sleet|snow\w*)\b", re.I)
+WEATHER_FRESH_HOURS = 3
+COLD_C, COOL_C = 8, 15
+SUITS_SHOWN = 6
+
+
+def _weather_now(c, now):
+    """(feels-like degrees C, wet) from the senses job's weather files, or None."""
+    folder = c.soul_dir / "ambient"
+    meta = json.loads((folder / "weather.json").read_text(encoding="utf-8"))
+    checked = dt.datetime.fromisoformat(str(meta["checked_at"]))
+    if checked.tzinfo is None:
+        checked = checked.replace(tzinfo=dt.timezone.utc)
+    if not dt.timedelta(minutes=-5) <= now - checked <= dt.timedelta(
+        hours=WEATHER_FRESH_HOURS
+    ):
+        return None
+    text = (folder / "weather.md").read_text(encoding="utf-8")
+    found = re.search(r"feels like (-?\d+)", text)
+    feels = int(found.group(1)) if found else int(float(meta["temp_c"]))
+    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    wet = bool(RAIN.search(str(meta.get("description") or "") + " " + first))
+    return feels, wet
+
+
+def _text_of(item):
+    return " ".join(
+        str(item.get(k) or "") for k in ("id", "description", "use")
+    ).replace("-", " ")
+
+
+def suits_now(c, now, scene, closet, state):
+    """'Suits now' for cold, cool or wet weather when nothing warm is on: a few clean
+    pieces by what they are for, never a refusal. '' otherwise."""
+    if not scene or scene["state"].get("asleep"):
+        return ""
+    from companion_presence import covers_of
+
+    try:
+        weather = _weather_now(c, now)
+    except (OSError, ValueError, KeyError, TypeError):
+        weather = None
+    if not weather:
+        return ""
+    feels, wet = weather
+    if feels > COOL_C and not wet:
+        return ""
+    worn = [
+        i if isinstance(i, dict) else {"id": i}
+        for i in scene["state"].get("outfit", [])
+    ]
+    by_id = {i.get("id"): i for i in closet if isinstance(i, dict)}
+    worn_text = " ".join(_text_of({**by_id.get(i.get("id"), {}), **i}) for i in worn)
+    if WARM.search(worn_text) and not (feels <= COLD_C and SUMMER.search(worn_text)):
+        return ""
+    clothes = state.get("clothes", {})
+    activity = str(scene["state"].get("activity") or "").casefold()
+    words = {w for w in re.findall(r"[a-z]{4,}", activity)}
+
+    def clean(item):
+        return clothes.get(item.get("id"), "clean") in ("clean", "wearing")
+
+    day = now.date().isoformat()
+
+    def rank(item):
+        # What it is for first, then everyday pieces over sportswear, then a
+        # different order each day so the same two are not always the ones named.
+        use = set(re.findall(r"[a-z]{4,}", str(item.get("use") or "").casefold()))
+        turn = hashlib.sha256(f"{day}|{item.get('id')}".encode()).hexdigest()
+        return (-len(words & use), item.get("category") == "active", turn)
+
+    def pick(pred, n):
+        rows = [
+            i
+            for i in closet
+            if isinstance(i, dict) and clean(i) and day_wear(i) and pred(i)
+        ]
+        return [i["id"] for i in sorted(rows, key=rank)[:n]]
+
+    def warm(i):
+        return bool(WARM.search(_text_of(i))) and not SUMMER.search(_text_of(i))
+
+    outer = pick(
+        lambda i: i.get("category") == "outerwear"
+        and (warm(i) or (wet and RAIN.search(_text_of(i)))),
+        2,
+    )
+    tops = pick(
+        lambda i: i.get("category") in ("day", "active")
+        and covers_of(i) in ("top", "full")
+        and warm(i),
+        2,
+    )
+    bottoms = pick(
+        lambda i: i.get("category") in ("day", "active")
+        and covers_of(i) == "bottom"
+        and warm(i),
+        1,
+    )
+    shoes = pick(lambda i: i.get("category") == "footwear" and warm(i), 1)
+    groups = [g for g in (outer, tops, bottoms, shoes) if g]
+    if not groups:
+        return ""
+    where = (
+        "for going out"
+        if scene["state"].get("place") in ("home", None, "")
+        else "for where you are"
+    )
+    return (
+        f"Suits the weather now ({where}; feels like {feels}°C"
+        + (", wet" if wet else "")
+        + "): "
+        + "; ".join(", ".join(g) for g in groups)[:400]
+        + ". A coat or jacket goes over whatever you like."
+    )
 
 
 def laundry_status(state, closet):
