@@ -638,9 +638,11 @@ def friends_lines(c, now, job=None, said=None):
     try:
         day = now.astimezone(_tz(c)).date()
         salt = f"{getattr(c, 'profile', '')}|{c.agent}"
-        cmd_note = "`--spoke-to <id>` on your next `transition` or `continue`"
         reached = reach_out(c.life, day, salt)
         if reached:
+            cmd_note = (
+                f"`--spoke-to {reached['id']}` on your next `transition` or `continue`"
+            )
             when = "yesterday" if reached["days_ago"] else "today"
             out.append(
                 f"[{reached['name']} [id={reached['id']}] {reached['what']} {when}"

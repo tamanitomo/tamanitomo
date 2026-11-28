@@ -58,7 +58,7 @@ def test_the_cycle_is_stable_and_differs_by_companion(companion):
     companion.mood_cycle = True
     first = [grain.dip(companion, d) for d in DAYS[:60]]
     assert first == [grain.dip(companion, d) for d in DAYS[:60]]
-    other = cc.Companion(**{**companion.__dict__, "agent": "Juniper Vale"})
+    other = cc.Companion(**{**companion.__dict__, "agent": "Ottoline Marsh"})
     other.mood_cycle = True
     assert [bool(x) for x in first] != [bool(grain.dip(other, d)) for d in DAYS[:60]]
 
