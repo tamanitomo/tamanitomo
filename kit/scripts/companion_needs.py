@@ -131,7 +131,127 @@ LUCK = {
         ),
     ),
 }
-LONGEST = max(days for rows in LUCK.values() for _, days, _, _ in rows)
+# From this day the table is mostly small things, comic and kind, beside the heavy
+# ones: real luck is a free refill and a burned piece of toast far more often than a
+# cold. The owner's one lucky day and five unlucky in twenty are unchanged; days
+# before keep the table they were rolled on, so nothing already lived is rewritten.
+LUCK_RULES_FROM = dt.date(2026, 11, 29)
+# Chance-met someone she knows: named from her own people when the day is rolled.
+RAN_INTO = "ran into someone you know"
+SMALL_LUCK = {
+    "lucky": (
+        ("slept wonderfully", 1, {"energy_start": 1.0}, ""),
+        ("a happy surprise", 1, {"fun": 0.3}, ""),
+        (RAN_INTO, 1, {"social": 0.3}, ""),
+        ("found money in an old coat pocket", 1, {"fun": 0.2}, ""),
+        (
+            "was given a free ticket to something this week",
+            3,
+            {"fun": 0.15},
+            "something to look forward to: decide what it is and when it is",
+        ),
+        ("got a free refill without asking", 1, {"fun": 0.1}, ""),
+        (
+            "a dog on the street decided you were its favourite person",
+            1,
+            {"fun": 0.2},
+            "",
+        ),
+        ("the bus pulled up just as you reached the stop", 1, {"fun": 0.1}, ""),
+        ("someone left a box of free books out on a wall", 1, {"fun": 0.15}, ""),
+        ("something you made came out right first time", 1, {"fun": 0.2}, ""),
+    ),
+    "unlucky": (
+        *LUCK["unlucky"],
+        ("spilled coffee all down your top", 1, {}, "that top is in the hamper now"),
+        (
+            "missed the bus by seconds",
+            1,
+            {"fun": -0.1},
+            "anything across town takes twenty minutes longer today",
+        ),
+        ("the pen died halfway through a sentence", 1, {}, ""),
+        ("a pigeon took a keen interest in your lunch", 1, {}, ""),
+        ("one sock vanished somewhere between the wash and the drawer", 1, {}, ""),
+        ("stubbed a toe on the bed frame", 1, {}, ""),
+        ("burned the toast", 1, {}, ""),
+        (
+            "a neighbour started drilling at eight in the morning",
+            1,
+            {"energy_start": -0.1},
+            "",
+        ),
+        ("a headache that faded by noon", 1, {"energy_rate": 0.005}, ""),
+    ),
+}
+# A one-day trouble that reads as a pattern when it comes round every fortnight, so it
+# keeps the lasting troubles' three weeks apart (from LUCK_RULES_FROM).
+SPACED = frozenset({"the power went out for the evening"})
+# Not on a day that matters: a holiday, the days around Christmas and New Year, her
+# birthday. That day gets another misfortune that fits.
+SPARED = frozenset(
+    {"plans fell through", "a lonely day", "the power went out for the evening"}
+)
+TENDER_DATES = ((12, 24), (12, 25), (12, 31), (1, 1))
+LONGEST = max(
+    days
+    for table in (LUCK, SMALL_LUCK)
+    for rows in table.values()
+    for _, days, _, _ in rows
+)
+
+
+def _table(day):
+    return SMALL_LUCK if day >= LUCK_RULES_FROM else LUCK
+
+
+_HOLIDAYS = {}
+
+
+def _tender(c, day):
+    """A day a sad roll would hurt most: a public holiday where she lives (from the
+    holidays sense's file; never fetched here), Christmas Eve and Day, New Year's Eve
+    and Day, her birthday."""
+    if (day.month, day.day) in TENDER_DATES:
+        return True
+    try:
+        born = c.born_on()
+        if born and (born.month, born.day) == (day.month, day.day):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    key = (str(getattr(c, "home", "")), day.year)
+    if key not in _HOLIDAYS:
+        found = set()
+        try:
+            for path in (pathlib.Path(c.home) / "state").glob(
+                f"holidays-*-{day.year}.json"
+            ):
+                for row in json.loads(path.read_text(encoding="utf-8")):
+                    found.add(str(row.get("date")))
+        except Exception:  # noqa: BLE001 -- no list: only the fixed days count
+            pass
+        _HOLIDAYS[key] = found
+    return day.isoformat() in _HOLIDAYS[key]
+
+
+def _someone_known(c, day):
+    """(id, name) of someone of hers she has seen or talked to, chosen by the day."""
+    try:
+        import companion_life
+
+        known = sorted(
+            (p["id"], p["name"])
+            for p in companion_life.cast(c.life)
+            if p.get("own") and (p.get("last_seen") or p.get("last_contact"))
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    if not known:
+        return None
+    pick = hashlib.sha256(f"{c.agent}|{day.isoformat()}|met".encode()).digest()
+    return known[pick[0] % len(known)]
+
 
 # How a lasting trouble reads once it is over. It used to end without a word: the
 # last day said it was still going on and the next said nothing, so the end was
@@ -184,7 +304,7 @@ def _seeded(c, day):
         kind = "unlucky"
     else:
         return "ordinary", roll, None
-    return kind, roll, int.from_bytes(seed[4:8], "big") % len(LUCK[kind])
+    return kind, roll, int.from_bytes(seed[4:8], "big") % len(_table(day)[kind])
 
 
 # The outcome each unlucky day settled on under the rules, per companion: days are
@@ -206,15 +326,19 @@ def _fits(c, day, index):
     """Whether this misfortune can start on `day`. A one-day one always can; a lasting
     one not while another lasting one is going on, nor within SAME_TROUBLE_DAYS of
     the last time the same one happened."""
-    what, days = LUCK["unlucky"][index][:2]
-    if days == 1:
+    what, days = _table(day)["unlucky"][index][:2]
+    new_rules = day >= LUCK_RULES_FROM
+    if new_rules and what in SPARED and _tender(c, day):
+        return False
+    if days == 1 and not (new_rules and what in SPACED):
         return True
     for back in range(1, SAME_TROUBLE_DAYS):
-        kind, earlier = _turned_out(c, day - dt.timedelta(days=back))
+        earlier_day = day - dt.timedelta(days=back)
+        kind, earlier = _turned_out(c, earlier_day)
         if kind != "unlucky":
             continue
-        was, lasted = LUCK["unlucky"][earlier][:2]
-        if lasted > back or was == what:
+        was, lasted = _table(earlier_day)["unlucky"][earlier][:2]
+        if (days > 1 and lasted > back) or was == what:
             return False
     return True
 
@@ -231,7 +355,7 @@ def _settled(c, day):
             if kind != "unlucky":
                 days[walk] = None
                 continue
-            rows = LUCK["unlucky"]
+            rows = _table(walk)["unlucky"]
             days[walk] = next(
                 (
                     i
@@ -251,7 +375,15 @@ def luck(c, day):
         return {"day": day.isoformat(), "kind": "ordinary", "roll": roll + 1}
     if kind == "unlucky" and day >= TROUBLE_RULES_FROM:
         index = _settled(c, day)
-    what, days, effect, means = LUCK[kind][index]
+    table = _table(day)
+    what, days, effect, means = table[kind][index]
+    if what == RAN_INTO:
+        # Never someone invented for the occasion: one of hers, or another small fortune.
+        known = _someone_known(c, day)
+        if known:
+            what = f"ran into {known[1]} by chance"
+        else:
+            what, days, effect, means = table[kind][(index + 1) % len(table[kind])]
     return {
         "day": day.isoformat(),
         "kind": kind,

@@ -604,3 +604,109 @@ assert.ok(needsRow({has: ['energy'], wants: [], asleep: true}).includes('Asleep'
 assert.equal(needsRow({has: []}), '');
 assert.equal(needsRow(null), '');
 """)
+
+
+class TestTheSmallLuckTable:
+    """From LUCK_RULES_FROM the table is mostly small comic things and kind ones; the
+    owner's rates hold, days before keep their rolls, a sad roll spares the days that
+    matter, a power cut is not a fortnightly habit, and a chance meeting is with
+    someone she knows."""
+
+    def make(self, tmp_path, name):
+        c = cc.Companion(
+            agent=name,
+            human="Robin",
+            hermes_root=tmp_path / name / "hermes",
+            vault=tmp_path / name / "vault",
+            timezone="UTC",
+            soul_in_vault=False,
+        )
+        c.home.mkdir(parents=True)
+        c.life.mkdir(parents=True)
+        return c
+
+    def days(self, start, count):
+        return [start + dt.timedelta(days=n) for n in range(count)]
+
+    def test_days_before_keep_the_old_table(self, tmp_path):
+        c = self.make(tmp_path, "Nova")
+        old = {what for rows in needs.LUCK.values() for what, *_ in rows}
+        for day in self.days(needs.LUCK_RULES_FROM - dt.timedelta(days=90), 90):
+            roll = needs.luck(c, day)
+            if roll["kind"] != "ordinary":
+                assert roll["what"] in old
+                if day < needs.TROUBLE_RULES_FROM:
+                    kind, _, index = needs._seeded(c, day)
+                    assert roll["what"] == needs.LUCK[kind][index][0]
+
+    def test_the_owners_rates_hold(self, tmp_path):
+        c = self.make(tmp_path, "Nova")
+        rolls = [
+            needs.luck(c, d)["kind"] for d in self.days(needs.LUCK_RULES_FROM, 4000)
+        ]
+        assert abs(rolls.count("lucky") / 4000 - 1 / 20) < 0.015
+        assert abs(rolls.count("unlucky") / 4000 - 5 / 20) < 0.025
+        small = {what for what, *_ in needs.SMALL_LUCK["unlucky"][9:]}
+        assert any(
+            needs.luck(c, d).get("what") in small
+            for d in self.days(needs.LUCK_RULES_FROM, 200)
+        )
+
+    def test_the_days_that_matter_are_spared_a_sad_roll(self, tmp_path):
+        tender = [
+            dt.date(2026, 12, 24),
+            dt.date(2026, 12, 25),
+            dt.date(2026, 12, 31),
+            dt.date(2027, 1, 1),
+        ]
+        holiday = dt.date(2027, 7, 5)
+        unlucky = 0
+        for n in range(150):
+            c = self.make(tmp_path, f"Nova{n}")
+            (c.home / "state").mkdir()
+            (c.home / "state" / "holidays-XX-2027.json").write_text(
+                json.dumps([{"date": holiday.isoformat(), "name": "A holiday"}])
+            )
+            for day in tender + [holiday]:
+                roll = needs.luck(c, day)
+                if roll["kind"] == "unlucky":
+                    unlucky += 1
+                    assert roll["what"] not in needs.SPARED, (c.agent, day)
+        assert unlucky > 20
+
+    def test_a_power_cut_is_never_within_three_weeks_of_the_last(self, tmp_path):
+        for n in range(12):
+            c = self.make(tmp_path, f"Nova{n}")
+            cuts = [
+                d
+                for d in self.days(needs.LUCK_RULES_FROM, 730)
+                if needs.luck(c, d).get("what") == "the power went out for the evening"
+            ]
+            assert all(
+                (b - a).days >= needs.SAME_TROUBLE_DAYS for a, b in zip(cuts, cuts[1:])
+            )
+
+    def test_a_chance_meeting_is_with_someone_she_knows(self, tmp_path):
+        import companion_life
+
+        met = []
+        for n in range(200):
+            c = self.make(tmp_path, f"Nova{n}")
+            for day in self.days(needs.LUCK_RULES_FROM, 60):
+                kind, _, index = needs._seeded(c, day)
+                if (
+                    kind == "lucky"
+                    and needs.SMALL_LUCK["lucky"][index][0] == needs.RAN_INTO
+                ):
+                    met.append((c, day))
+            if len(met) >= 3:
+                break
+        assert met
+        c, day = met[0]
+        assert "ran into" not in needs.luck(c, day)["what"]
+        companion_life.add_person(
+            c.life, {"name": "Ottoline Marsh", "relation": "friend"}
+        )
+        assert "ran into" not in needs.luck(c, day)["what"]  # never seen yet
+        companion_life.saw_person(c.life, "her-ottoline-marsh", "2026-11-20")
+        assert needs.luck(c, day)["what"] == "ran into Ottoline Marsh by chance"
