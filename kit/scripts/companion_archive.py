@@ -143,7 +143,16 @@ def update(c, now=None, limit=20000):
         }
         cursor_path(c).parent.mkdir(parents=True, exist_ok=True)
         atomic_write(cursor_path(c), json.dumps(state))
-        return {"copied": len(records), "months": sorted(by_month)}
+        out = {"copied": len(records), "months": sorted(by_month)}
+        try:  # 3.54.0: the files the human's messages point at, before Hermes's day-old cache cleanup takes them
+            import companion_received
+
+            kept = companion_received.keep_records(c, records, tz).get("kept", 0)
+            if kept:
+                out["kept"] = kept
+        except Exception:  # noqa: BLE001 - keeping media never stops the archive
+            pass
+        return out
 
 
 def _render_month(c, month, rows, tz):

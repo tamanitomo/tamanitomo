@@ -1,3 +1,14 @@
+## 3.54.0 — What they send you, kept (2026-11-27)
+
+- **The photos, documents and videos the human sends are kept.** Hermes caches inbound media for a day (its gateway
+  housekeeping removes cache files older than 24 hours), so a photo they sent was gone a day later and only the
+  companion's description of it remained. The archive run now copies every file one of the human's messages points at,
+  from Hermes's media caches only, into the vault (`received/<year>/<month>/`), with a line in `received/index.jsonl`
+  linking it to its message (when, which channel, what they said with it, its sha256). Each file once, never removed,
+  no model called. The files stay out of git (`received/.gitignore`) and in the backups; the index is tracked.
+  `companion_received.py scan` goes through every message so far, keeping what is still there and noting in
+  `received/missing.jsonl` what was already gone (so a backup can be searched for it); `status` counts them.
+
 ## 3.53.0 — The beginning, kept (2026-11-27)
 
 - **Conversations from before the archive could prove whose they were.** Hermes once recorded neither a chat's type nor
