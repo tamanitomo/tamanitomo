@@ -256,6 +256,93 @@ def _archive_hits(c, words, deadline, limit=12):
     return hits[:limit]
 
 
+def _life_hits(c, words, deadline, each=3):
+    """3.61.0: [(score, row)] from what she keeps of their life beyond the conversations: the moments she wrote down,
+    her life log and her reflections, each marked for what it is (her own notes, from then); three of each at most,
+    the best first and the newest on a tie."""
+    need = min(2, len(words))
+    hits = []
+    try:
+        import companion_notes as notes
+
+        found = []
+        for row in notes.moments(c):
+            if time.monotonic() > deadline:
+                break
+            text = str(row.get("text") or "")
+            matched = _matched(text, words)
+            if len(matched) >= need:
+                found.append(
+                    (
+                        len(matched) + 0.15,
+                        {
+                            "source": f"moment:{row.get('id')}",
+                            "kind": "relationship_moment",
+                            "moment": row.get("moment"),
+                            "matched": sorted(matched),
+                            "recorded_at": row.get("happened_on")
+                            or row.get("recorded_at"),
+                            "excerpt": snippet(text, words),
+                        },
+                    )
+                )
+        found.sort(
+            key=lambda x: str(x[1]["recorded_at"] or ""), reverse=True
+        )  # newest first on a tie
+        found.sort(key=lambda x: -x[0])
+        hits += found[:each]
+    except Exception:  # noqa: BLE001 - recall goes on without them
+        pass
+    try:
+        import companion_journal as journal
+
+        for targets, kind in (
+            (("daily",), "her_life_log"),
+            (("weekly", "monthly"), "her_reflection"),
+        ):
+            paths = [journal.path_for(c, target) for target in targets]
+            if "daily" in targets:
+                paths += sorted(
+                    (c.soul_dir / "archive").glob("Lifelog-*.md"), reverse=True
+                )
+            found = []
+            for path in paths:
+                if time.monotonic() > deadline:
+                    break
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for block in re.split(r"(?m)^## ", text)[1:]:
+                    head, _, body = block.partition("\n")
+                    matched = _matched(body, words)
+                    if len(matched) < need:
+                        continue
+                    day = head.strip()[:10]
+                    found.append(
+                        (
+                            len(matched) + 0.05,
+                            {
+                                "source": f"{path.name}:{day}",
+                                "kind": kind,
+                                "matched": sorted(matched),
+                                "recorded_at": day,
+                                "excerpt": snippet(
+                                    re.sub(r"\s+", " ", body).strip(), words
+                                ),
+                            },
+                        )
+                    )
+            found.sort(
+                key=lambda x: str(x[1]["recorded_at"] or ""), reverse=True
+            )  # newest first on a tie
+            found.sort(key=lambda x: -x[0])
+            hits += found[:each]
+    except Exception:  # noqa: BLE001
+        pass
+    return hits
+
+
 def _indexed_archive_hits(c, words, deadline, skip_ids, limit=12, own=3):
     """[(score, row)] from the whole conversation archive through its full-text index (companion_archive_index),
     both sides: the human's words as before, the companion's own (at most `own`) marked as hers. A message the session
@@ -325,7 +412,8 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
             "Active corrected facts take precedence over older quotes; historical statements may be outdated. "
             "Relative dates belong to the quoted message's timestamp, not today. "
             "companion_own_words are your own earlier words: what you said then, not facts about the human, "
-            "and possibly mistaken."
+            "and possibly mistaken. relationship_moment, her_life_log and her_reflection are your own notes, "
+            "written then."
         ),
         "results": [],
         "warnings": [],
@@ -446,6 +534,9 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     # year, a lead to when something happened rather than proof of a detail. Three lines at most.
     if not implicit and time.monotonic() < deadline:
         candidates.extend(_chapter_hits(c, words, deadline)[:3])
+    # 3.61.0: the moments she wrote down, her life log and her reflections, for an explicit question.
+    if not implicit and time.monotonic() < deadline:
+        candidates.extend(_life_hits(c, words, deadline))
     retired_keys, retired_quotes, corrections_complete = _retired_evidence(
         c, {fact["id"] for fact in active}, deadline
     )
@@ -554,6 +645,15 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
             )
         candidates.extend(found)
     ranked = sorted(candidates, key=lambda x: -x[0])
+    # 3.61.0: the same words more than once (a block repeated in several messages) take one place.
+    unique, seen_excerpts = [], set()
+    for item in ranked:
+        key = re.sub(r"\W+", " ", str(item[1].get("excerpt") or "")).strip().lower()
+        if key and key in seen_excerpts:
+            continue
+        seen_excerpts.add(key)
+        unique.append(item)
+    ranked = unique
     top = ranked[: min(max(limit, 1), 12)]
     if implicit:
         # His own words and the facts often outrank one of her archived notes on the same

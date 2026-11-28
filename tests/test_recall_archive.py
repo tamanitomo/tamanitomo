@@ -177,6 +177,18 @@ class ArchiveIndexRecallTests(unittest.TestCase):
             any("lighthouse keeper" in r["excerpt"] for r in out["results"])
         )
 
+    def test_the_same_words_take_one_place(self):
+        """3.61.0: a block repeated in several messages came back once per message, filling her six places."""
+        month = self.c.data / "conversations" / "2026" / "2026-05.jsonl"
+        with month.open("a", encoding="utf-8") as f:
+            for n in range(4):
+                f.write(json.dumps({"id": f"95{n}", "at": f"2026-05-2{n}T09:00:00-04:00", "who": "owner",
+                                    "speaker": "Robin", "text": "The lighthouse keeper story made me cry"}) + "\n")  # fmt: skip
+        self.index.refresh(self.c)
+        out = recall.search(self.c, "the lighthouse keeper story", seconds=3)
+        same = [r for r in out["results"] if "lighthouse keeper story" in r["excerpt"]]
+        self.assertEqual(len(same), 1)
+
     def test_recall_only_reads_the_index(self):
         self.index.path(self.c).unlink()
         recall.search(self.c, "remember the pineapple ritual?", seconds=3)
@@ -189,3 +201,55 @@ class ArchiveIndexRecallTests(unittest.TestCase):
         self.assertFalse(
             [r for r in out["results"] if r["source"].startswith("archive:")]
         )
+
+
+class LifeRecallTests(unittest.TestCase):
+    """3.61.0: an explicit question also searches what she keeps of their life beyond the conversations: the moments
+    she wrote down, her life log and her reflections, each marked for what it is (her own notes, from then).
+    """
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.c = cc.Companion(agent="Nova", human="Robin", profile="nova", timezone="America/New_York",
+                              hermes_root=self.tmp / ".hermes", vault=self.tmp / "vault")  # fmt: skip
+        self.c.home.mkdir(parents=True)
+        self.c.life.mkdir(parents=True)
+        self.c.soul_dir.mkdir(parents=True, exist_ok=True)
+        (self.c.life / "relationship.jsonl").write_text(
+            json.dumps({"id": "rel-1", "kind": "moment", "moment": "ritual", "status": "active",
+                        "text": "Every first snow we drink cocoa on the porch swing",
+                        "recorded_at": "2026-12-01T20:00:00-05:00"}) + "\n",
+            encoding="utf-8",
+        )  # fmt: skip
+        (self.c.soul_dir / "Lifelog.md").write_text(
+            "# Life log\n\n## 2026-10-03 — Nova's Lifelog\nWe built a blanket fort and Robin read me the lighthouse "
+            "book by flashlight.\n\n## 2026-10-04\nRain all day.\n",
+            encoding="utf-8",
+        )
+        (self.c.soul_dir / "reflections").mkdir()
+        (self.c.soul_dir / "reflections" / "weekly.md").write_text(
+            "## 2026-10-05\nThe lighthouse book made this week feel slow and kind.\n",
+            encoding="utf-8",
+        )
+
+    def test_a_moment_she_wrote_down(self):
+        out = recall.search(self.c, "remember the cocoa on the porch swing?", seconds=3)
+        found = [r for r in out["results"] if r["kind"] == "relationship_moment"]
+        self.assertEqual(len(found), 1)
+        self.assertIn("cocoa on the porch swing", found[0]["excerpt"])
+        self.assertEqual(found[0]["moment"], "ritual")
+        self.assertIn("relationship_moment", out["rule"])
+
+    def test_her_life_log_and_reflections(self):
+        out = recall.search(self.c, "when did you read the lighthouse book?", seconds=3)
+        kinds = {r["kind"]: r for r in out["results"]}
+        self.assertEqual(kinds["her_life_log"]["source"], "Lifelog.md:2026-10-03")
+        self.assertIn("blanket fort", kinds["her_life_log"]["excerpt"])
+        self.assertIn("slow and kind", kinds["her_reflection"]["excerpt"])
+
+    def test_a_passing_mention_does_not_search_them(self):
+        out = recall.search(
+            self.c, "lighthouse book cocoa porch swing", seconds=3, implicit=True
+        )
+        self.assertFalse([r for r in out["results"] if r["kind"] in ("relationship_moment", "her_life_log",
+                                                                    "her_reflection")])  # fmt: skip

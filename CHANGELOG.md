@@ -1,3 +1,12 @@
+## 3.61.0 — Recall reads her own notes (2026-11-28)
+
+- **An explicit question also searches what she keeps of their life beyond the conversations:** the moments she wrote
+  down (`relationship_moment`, with the kind of moment), her life log (`her_life_log`, by day) and her weekly and
+  monthly reflections (`her_reflection`): three of each at most, the best first and the newest on a tie, each marked
+  as her own notes from then. A passing mention (the automatic callback) still reads none of them.
+- **The same words take one place.** A block repeated across several messages came back once per message and filled
+  her places; now it comes back once.
+
 ## 3.60.0 — A recovery bundle for a long life (2026-11-27)
 
 - **The recovery bundle fits a companion's whole life.** It was capped at 2 GB, less than one companion's vault and
