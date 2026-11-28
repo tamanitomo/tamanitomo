@@ -484,6 +484,15 @@ class TestHerScheduledRuns:
         assert "[Routine anchors and interests" not in free
         assert len(free) < len(pulse)
 
+    def test_a_fault_in_her_needs_never_costs_the_run(self, companion):
+        import companion_preread
+
+        night(companion, at(23, day=-1), at(7))
+        with patch.object(needs, "compute", side_effect=IndexError("boom")):
+            text = companion_preread.preread(companion, at(9), job="pulse")
+        assert "Your needs" not in text
+        assert "[Routine anchors and interests" in text
+
 
 class TestFeedsInPresence:
     def setup(self, companion):

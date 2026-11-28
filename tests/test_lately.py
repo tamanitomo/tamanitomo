@@ -131,3 +131,37 @@ def test_too_little_on_record_to_say(companion):
     with ordinary():
         assert preread.lately(companion, NOW) is None
         assert preread.lately_line(companion, NOW) == ""
+
+
+def test_a_week_out_but_only_to_one_place_says_that_instead(companion):
+    places.add(
+        companion, {"name": "the Corner Cafe", "description": "a small cafe"}, NOW
+    )
+    away = {(n, h): CAFE for n in range(7) for h in range(9, 18)}
+    live(companion, 7, away=away)
+    with ordinary():
+        line = preread.lately_line(companion, NOW)
+    assert "this past week took you out only to the Corner Cafe" in line
+    assert "at home" not in line
+
+
+def test_a_good_night_is_not_a_reason_to_stay_in(companion):
+    live(companion, 7)
+    slept = {
+        "kind": "lucky",
+        "what": "slept wonderfully",
+        "days": 1,
+        "roll": 1,
+        "effect": {"energy_start": 1.0},
+        "means": "",
+        "day": NOW.date().isoformat(),
+    }
+    with patch.object(needs, "luck", return_value=slept):
+        assert preread.lately_line(companion, NOW).startswith("[Lately:")
+
+
+def test_trouble_here_never_costs_the_pre_read(companion):
+    live(companion, 7)
+    with ordinary(), patch.object(preread, "lately", side_effect=RuntimeError("boom")):
+        assert preread.lately_line(companion, NOW) == ""
+        assert "[Ideas for today" in preread.day_ideas(companion, NOW)

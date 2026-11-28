@@ -373,7 +373,9 @@ def needs_block(c, now):
         import companion_needs
 
         return companion_needs.render(c, companion_needs.compute(c, now))
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:
+        # Her needs are worth a line, not the run: a pre-read that fails leaves
+        # the job's script output empty, and a job with no output is skipped.
         return ""
 
 
@@ -461,7 +463,10 @@ def lately(c, now, days=LATELY_DAYS):
 
 def lately_line(c, now):
     """One line when the week has gone samey: mostly at home, or out to only a
-    couple of places. Not while a cold or a rough night makes staying in right."""
+    couple of places. Not while a cold or a rough night makes staying in right.
+
+    It is an extra, so it never costs the pre-read: anything that goes wrong here
+    leaves the line out, since a pre-read that fails is a run that is skipped."""
     try:
         import companion_needs
         import companion_places
@@ -473,26 +478,37 @@ def lately_line(c, now):
                 companion_needs.luck(c, today),
                 *companion_needs.going_on(c, today),
             ]
-            if any(k.startswith("energy") for k in (row.get("effect") or {}))
+            if row.get("kind") == "unlucky"
+            and any(k.startswith("energy") for k in (row.get("effect") or {}))
         ]
         week = None if unwell else lately(c, now)
         names = {p["id"]: p.get("name") or p["id"] for p in companion_places.places(c)}
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:
         return ""
     if not week or (week["home"] < 0.8 and len(week["out"]) > 2):
         return ""
-    went = [names.get(p, p) for p in week["out"][:4]]
-    where = (
-        "you went out to "
-        + (", ".join(went[:-1]) + " and " + went[-1] if len(went) > 1 else went[0])
-        if went
-        else "you have hardly been anywhere else"
+    went = [str(names.get(p, p)) for p in week["out"][:4]]
+    listed = (
+        ", ".join(went[:-1]) + " and " + went[-1] if len(went) > 1 else "".join(went)
     )
-    share = "nearly all" if week["home"] >= 0.9 else "most"
+    if week["home"] >= 0.8:
+        share = "nearly all" if week["home"] >= 0.9 else "most"
+        where = (
+            f"and you went out to {listed}"
+            if went
+            else "and you have hardly been anywhere else"
+        )
+        said = f"{share} of your waking hours this past week were at home, {where}"
+    else:
+        said = (
+            f"this past week took you out only to {listed}"
+            if went
+            else "this past week you were out and about, but nowhere in particular"
+        )
     return (
-        f"[Lately: {share} of your waking hours this past week were at home, and {where}. "
-        "A familiar week can be a good one. If a change would be welcome, one of these "
-        "ideas, or somewhere you have never been, is a fair way to spend part of today.]"
+        f"[Lately: {said}. A familiar week can be a good one. If a change would be "
+        "welcome, one of these ideas, or somewhere you have never been, is a fair way "
+        "to spend part of today.]"
     )
 
 

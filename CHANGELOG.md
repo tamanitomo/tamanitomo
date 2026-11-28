@@ -1,3 +1,12 @@
+## 3.65.1 — A line is never the run (2026-11-28)
+
+- **Her needs and the week's line can no longer cost a pre-read.** A pre-read that fails leaves its job's script
+  output empty, and a job with no output is skipped, so an unexpected fault in either would have skipped the whole
+  pulse; now it only leaves that line out.
+- **The week's line says what happened.** A week out but only to one or two places said "most of your waking hours
+  were at home"; it now says the week took her out only to those places. A lucky good night no longer counts as a
+  reason to stay in.
+
 ## 3.65.0 — Trouble that ends, and more to do (2026-11-28)
 
 - **Lasting trouble no longer piles up.** Each day's luck is rolled on its own, so the same trouble could come back
