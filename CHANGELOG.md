@@ -1,3 +1,11 @@
+## 3.63.0 — She knows where she is (2026-11-28)
+
+- **A move to another place or room no longer carries the old location along.** A transition names only what changed
+  and code fills the rest from the scene before; when the location changed the old place and room were dropped, but
+  when the place or room changed without new words the old location stayed. A morning errand's
+  "on the way to the shops" could ride along through the rest of a day at home. Now a new place or room
+  without new words becomes the location itself ("home, in the bedroom", "at the Corner Cafe"); her own words still win.
+
 ## 3.62.0 — Matrix, one of their own channels (2026-11-28)
 
 - **A Matrix direct chat with the human is theirs.** A companion talked to over Matrix (Hermes's Matrix adapter, a

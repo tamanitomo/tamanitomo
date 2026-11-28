@@ -1588,6 +1588,37 @@ class ShortFormSceneTests(AwakeFingerprintProseTests):
         )
         self.assertEqual(state["location"], "kitchen")
 
+    def test_a_move_without_new_words_does_not_carry_the_old_location(self):
+        """3.63.0: "out and about, on the way to the post office" could ride along from a morning errand through the
+        rest of a day at home, because each transition named only the new place."""
+        import companion_places as places
+
+        places.add(self.c, {"home": True, "description": "A small house with a porch.",
+                            "rooms": ["Living room=couch and lamp", "Bedroom=quiet, a reading lamp",
+                                      "Kitchen=blue table"]}, self.now)  # fmt: skip
+        out_ = self.now + dt.timedelta(minutes=20)
+        presence.transition_scene(self.c, "heading out to the post office", "Parcel day.", "Out the door.",
+                                  location="out and about, on the way to the post office", place="out",
+                                  now=out_)  # fmt: skip
+        home = out_ + dt.timedelta(hours=3)
+        presence.transition_scene(self.c, "back home, opening the parcel", "Done there.", "Home again.",
+                                  place="home", room="Living room", now=home)  # fmt: skip
+        state = presence.current(self.c)["state"]
+        self.assertEqual(state["location"], "home, in the living room")
+        later = home + dt.timedelta(hours=1)
+        presence.transition_scene(
+            self.c, "reading in bed", "Tired.", "Lamp low.", room="bedroom", now=later
+        )
+        self.assertEqual(
+            presence.current(self.c)["state"]["location"], "home, in the bedroom"
+        )
+        words = later + dt.timedelta(hours=1)
+        presence.transition_scene(self.c, "making tea", "Thirsty.", "Kettle on.", location="the kitchen at home",
+                                  place="home", room="Kitchen", now=words)  # fmt: skip
+        self.assertEqual(
+            presence.current(self.c)["state"]["location"], "the kitchen at home"
+        )  # her words win
+
     def test_a_record_that_changes_activity_ends_sleep_unless_it_says_otherwise(self):
         bed = self.now + dt.timedelta(minutes=15)
         presence.transition_scene(

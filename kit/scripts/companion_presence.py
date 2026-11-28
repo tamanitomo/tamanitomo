@@ -1243,6 +1243,30 @@ def promise(
     return {**out, "commitment": item}
 
 
+def _place_location(c, place, room):
+    """Words for where she is, from a place and a room: "home, in the bedroom", "at the Corner Cafe", "out"."""
+    room = str(room or "").strip().lower()
+    where = f", in the {room}" if room else ""
+    if not place or place == "out":
+        return "out" + where
+    if place == "home":
+        return "home" + where
+    try:
+        import companion_places
+
+        for row in companion_places.places(c):
+            if row.get("id") == place:
+                if place == getattr(companion_places, "HOME_ID", "home"):
+                    return "home" + where
+                return f"at {row.get('name') or row.get('label') or place}" + where
+    except Exception:  # noqa: BLE001 - a name is a nicety; the move is what matters
+        pass
+    return (
+        f"at {str(place).removeprefix('place-').rsplit('-', 1)[0].replace('-', ' ')}"
+        + where
+    )
+
+
 def transition_scene(
     c,
     activity,
@@ -1278,6 +1302,7 @@ def transition_scene(
     rec.pop("duration_minutes", None)
     rec.pop("visual", None)
     rec.pop("private", None)
+    old_place, old_room = rec.get("place"), rec.get("room")
     if location and location != rec.get("location"):
         # Somewhere else: the old place is about the old location.
         rec.pop("place", None)
@@ -1288,6 +1313,10 @@ def transition_scene(
         rec["place"] = place
     if room:
         rec["room"] = room
+    if not location and ((place and place != old_place) or (room and room != old_room)):
+        # 3.63.0, the other way round: a new place or room without new words. The old location is about the old
+        # place; a morning errand's "on the way to the shops" could otherwise ride along until bed.
+        rec["location"] = _place_location(c, rec.get("place"), rec.get("room"))
     if new_place:
         rec["new_place"] = new_place
     if with_ is not None:
