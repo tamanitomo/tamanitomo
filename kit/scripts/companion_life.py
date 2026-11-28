@@ -871,6 +871,33 @@ def save_tomorrow_plan(root, plan):
     return plan
 
 
+# A night nobody declared ends at four, the wind-down's last slot.
+NIGHT_ENDS_HOUR = 4
+
+
+def life_day(c, now):
+    """The day she is living at `now`, which is not always the calendar's: up past
+    midnight she is still in the day she woke into, until she sleeps. Read from her
+    declared night and the quiet hours (companion_needs.her_day); while she is asleep
+    the night belongs to the day she went to bed on."""
+    import companion_needs
+    import companion_sleep
+
+    day = companion_needs.her_day(c, now)
+    if day is not None:
+        return day
+    night = companion_sleep.read(c, now)
+    start = night["from"] if night and night["from"] <= now else now
+    return (start.astimezone(_tz(c)) - dt.timedelta(hours=NIGHT_ENDS_HOUR)).date()
+
+
+def planning_for(c, now):
+    """The day "tomorrow" means when she plans it: the day after the one she is
+    living. The calendar's tomorrow filed a plan made after midnight a day late, so
+    the next day read the day before's plan."""
+    return life_day(c, now) + dt.timedelta(days=1)
+
+
 def read_tomorrow_plan(root, now=None):
     root = pathlib.Path(root)
     path = root / "tomorrow.json"
@@ -1399,7 +1426,7 @@ def main():
             "timezone": c.timezone,
         }
     elif a.cmd == "plan-tomorrow":
-        target_date = (now.date() + dt.timedelta(days=1)).isoformat()
+        target_date = planning_for(c, now).isoformat()
         outfit_list = [x.strip() for x in (a.outfit or "").split(",") if x.strip()]
         custom_anchors = []
         if a.anchors_file and a.anchors_file.exists():

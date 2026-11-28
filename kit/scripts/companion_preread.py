@@ -151,6 +151,9 @@ def preread(c, now=None, job=None):
             f"{when}. Re-establish it rather than narrating hours nobody watched.]"
         )
     out.append(f'[Local time: {now.isoformat(timespec="minutes")} ({c.timezone})]')
+    outside = weather_line(c, now, job)
+    if outside:
+        out.append(outside)
     import companion_sleep
     import companion_outreach
 
@@ -418,6 +421,49 @@ def commitments_block(c, now):
         + ". Someone expects you there: going is the default. If you miss one, say why "
         '(--anchor <id> --decision defer --reason "..."); it is noted in your day.]'
     )
+
+
+# The senses job checks the weather about every quarter hour; older than this, it
+# is no longer the weather.
+WEATHER_FRESH_HOURS = 3
+
+
+def weather_line(c, now, job=None):
+    """The weather where she lives, from the file the senses job already writes:
+    now and today, and tomorrow at the wind-down. Scheduled runs never had it (the
+    chat's ambient block is a couple of hundred characters, filled before the weather
+    is reached), so her days were dressed for weather she had made up.
+
+    Silent when the file is missing, stale or odd: a pre-read that fails is a run
+    that is skipped, so nothing here may raise."""
+    try:
+        folder = c.soul_dir / "ambient"
+        meta = json.loads((folder / "weather.json").read_text(encoding="utf-8"))
+        checked = dt.datetime.fromisoformat(str(meta["checked_at"]))
+        if checked.tzinfo is None:
+            checked = checked.replace(tzinfo=dt.timezone.utc)
+        age = now - checked
+        if (
+            not dt.timedelta(minutes=-5)
+            <= age
+            <= dt.timedelta(hours=WEATHER_FRESH_HOURS)
+        ):
+            return ""
+        lines = [
+            line.strip()
+            for line in (folder / "weather.md").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith(("#", "<!--"))
+        ]
+        shown = lines[:2] + (lines[2:3] if job == "winddown" else [])
+        if not shown:
+            return ""
+        return (
+            "[Outside where you live: "
+            + " ".join(shown)[:420]
+            + " Let it decide what you wear when you go out.]"
+        )
+    except Exception:
+        return ""
 
 
 LATELY_DAYS = 7

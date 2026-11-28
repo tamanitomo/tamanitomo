@@ -1307,6 +1307,15 @@ def transition_scene(
     rec.pop("visual", None)
     rec.pop("private", None)
     old_place, old_room = rec.get("place"), rec.get("room")
+    moved = bool(location and location != rec.get("location")) or bool(
+        (place and place != old_place) or (room and room != old_room)
+    )
+    if moved:
+        # Somewhere else: whether she could be seen is about where she was. A
+        # carried "public" followed her home from a cafe and read as a declaration,
+        # so a shower at home was refused with "dress before going out". `update`
+        # carries a setting only while the location stays the same; so does this.
+        rec.pop("setting", None)
     if location and location != rec.get("location"):
         # Somewhere else: the old place is about the old location.
         rec.pop("place", None)

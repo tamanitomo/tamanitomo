@@ -1,3 +1,19 @@
+## 3.65.3 — The right day, the right room, the real weather (2026-11-28)
+
+- **A plan made after midnight is for the day that has begun.** `plan-tomorrow` (and the local-model wind-down) filed
+  "tomorrow" as the calendar's, so a wind-down that ran past midnight filed its plan a day late and the next day read
+  the day before's. Tomorrow is now the day after the one she is living: up past midnight she is still in the day she
+  woke into (her declared night and the quiet hours decide, as her needs already do), and while she is asleep the
+  night belongs to the day she went to bed on.
+- **"Public" stays where she was seen.** A transition to another place, room or location carried the old setting
+  along as if she had declared it, so coming home from a cafe still read as public and a shower at home was refused
+  with "dress before going out". A move now drops the old setting (a record that stays put still keeps it), and an
+  undressed state at home asks her to say it is private.
+- **The weather reaches her scheduled runs.** Every pre-read now carries one line of the real weather where she lives
+  (now and today; tomorrow too at the wind-down), from the file the senses job already writes. Scheduled runs never
+  had it: the ambient block they share is a couple of hundred characters, filled before the weather is reached. The
+  line is silent when the file is missing, older than three hours or unreadable, and can never fail a pre-read.
+
 ## 3.65.2 — What an hour gave her, from the short forms too (2026-11-28)
 
 - **`transition` and `continue` take `--feeds`.** Her needs fill from what she says an hour gave her (rest, company

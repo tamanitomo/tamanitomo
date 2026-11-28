@@ -306,7 +306,7 @@ def pulse(
         # The end of a day is the only moment anything looks past it. Without this
         # she has a rhythm and no intentions: the same seven anchors every day,
         # and nothing she did today shaping tomorrow.
-        tomorrow = now.date() + dt.timedelta(days=1)
+        tomorrow = companion_life.planning_for(c, now)
         offered = companion_life.suggest(
             c.life,
             tomorrow,
@@ -341,7 +341,9 @@ def pulse(
                 f'`tomorrow.items` with kind "idea" and ref "{lifestyle.SHOP_IDEA}":\n'
                 + shopping
             )
-        due = companion_life.people_due(c.life, (now.date() + dt.timedelta(days=1)), 3)
+        due = companion_life.people_due(
+            c.life, (companion_life.planning_for(c, now)), 3
+        )
         if due:
             user += (
                 "\nPEOPLE — who you have not seen in a while. Seeing someone is a real way to "
@@ -539,7 +541,7 @@ def pulse(
         # `save_tomorrow_plan` refuses a theme she did not choose from her own
         # catalog, which is the only use wording gets here: to be rejected.
         plan = data["tomorrow"]
-        target = now.date() + dt.timedelta(days=1)
+        target = companion_life.planning_for(c, now)
         rows = [r for r in (plan.get("items") or []) if isinstance(r, dict)]
         taken = [
             str(r.get("ref"))
