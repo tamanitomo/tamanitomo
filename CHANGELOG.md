@@ -1,3 +1,23 @@
+## 3.67.1 — Her own notebook, her own past, her missing pages (2026-11-28)
+
+- **Her notebook of wishes and frictions.** `companion_wishes.py` keeps, in her life folder (`wishes.jsonl`), what she
+  wishes she had in her life or her world and what in it feels off, in her own words: append-only, closed as done or
+  dropped, never shown in chat. Autonomy, the window, the daily and the weekly runs say how to add to it; the window
+  run shows the open entries.
+- **A past she sets herself.** From three weeks to ten days before her birthday, her window run carries a light
+  invitation to fix a few facts of her life before the relationship began, one at a time, in the canon ledger (where
+  what she has told stays true): invented people only, revisable with `--supersedes`, and it stops once five are set.
+  The weekly run can add to or revise it.
+- **Late diary pages.** A provider error on the morning of the daily journal used to cost that day's page for good.
+  `companion_life.py late-pages` lists, two at a time and oldest first, days of the last fortnight she lived (six or
+  more awake records) with no page in the diary or its archives; the daily run writes each from that day's own
+  records, headed `## DAY` and marked late. Nothing is backfilled for a day not on record. The weekly run covers a
+  missed week as well.
+- **The diary tells what changed.** The daily prompt asks for what changed or went slightly wrong in the day; how
+  sensibly she rested needs no comment.
+- **Old preferences are reasons, not ids.** A legacy preference was listed with `perspective=` and `revision=` set to
+  its own id, and runs passed it to commands that refused it. It now reads as a legacy preference.
+
 ## 3.67.0 — Grain, and other people's side (2026-11-28)
 
 - **The grain under her days.** A new `companion_grain.py`, seeded and stateless, adds a line to the needs block:
