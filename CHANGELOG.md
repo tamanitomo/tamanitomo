@@ -1,3 +1,12 @@
+## 3.57.0 — The watch notices when she stops learning (2026-11-27)
+
+- **Two weeks of conversations without a new fact about the human is now a health problem.** A companion could learn
+  steadily for a month and then almost stop (a refusal bug, fixed in 3.51.1, was one cause), and
+  nothing said so. The health watch now reports a companion that has learned before (ten facts, a month in) but
+  nothing new for 14 days while the human kept talking, pointing at the facts ledger's refusals and the check-in job.
+  A retraction is not learning; a quiet stretch with no conversations, a steady learner and a new companion are left
+  alone.
+
 ## 3.56.0 — The photo diary outlasts its budget (2026-11-27)
 
 - **What the timeline's budget (or its 30-day calendar) drops is only the full picture.** Retention removed each old
