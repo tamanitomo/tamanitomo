@@ -2202,9 +2202,13 @@ class UserMemoryDedupeTests(unittest.TestCase):
         )
 
     def test_the_archive_can_still_be_searched_on_purpose(self):
-        entries = slf.user_memory_entries(self.c, slf._USER_STORES + slf._ARCHIVE_STORES)
+        entries = slf.user_memory_entries(
+            self.c, slf._USER_STORES + slf._ARCHIVE_STORES
+        )
         self.assertIn("USER-archive.md", {name for name, _ in entries})
-        self.assertNotIn("USER-archive.md", {name for name, _ in slf.user_memory_entries(self.c)})
+        self.assertNotIn(
+            "USER-archive.md", {name for name, _ in slf.user_memory_entries(self.c)}
+        )
 
     def test_new_facts_names_numbers_and_negations_still_go_through(self):
         for s in (
