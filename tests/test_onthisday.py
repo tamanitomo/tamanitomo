@@ -83,6 +83,32 @@ class OnThisDayTests(unittest.TestCase):
         )
         self.assertEqual(otd.render(self.c, TODAY)[0], "")
 
+    def test_a_screenshot_question_with_an_appended_context_is_not_a_memory(self):
+        # A stored message can carry an older hook's context block after his words,
+        # full of warm words that are not his, and an attachment note with a path.
+        self.say(
+            on(2027, 3, 14),
+            "Can you see why my Bluetooth speaker keeps disconnecting from the app\n\n"
+            "[Image attached at: /home/robin/.cache/inputs/abc/img_1.jpg]\n[screenshot]\n"
+            "<!-- tamanitomo:continuity:begin -->\n[Current time: 2027-03-14T20:00]\n"
+            "[Nova — continuity workflow] home, family, love, friends, together, first, "
+            "birthday, happy, remember, home, home\n<!-- tamanitomo:continuity:end -->",
+        )
+        self.assertEqual(otd.render(self.c, TODAY)[0], "")
+
+    def test_only_his_own_words_are_quoted(self):
+        self.say(
+            on(2027, 3, 14),
+            "We watched the harbor fireworks together, best night of the year\n"
+            "[Photo attached at: /home/robin/.cache/inputs/abc/img_2.jpg]\n"
+            "<!-- tamanitomo:continuity:begin -->\n[Nova — continuity workflow] "
+            "the blue table\n<!-- tamanitomo:continuity:end -->",
+        )
+        text = otd.render(self.c, TODAY)[0]
+        self.assertIn("best night of the year", text)
+        self.assertNotIn("attached", text)
+        self.assertNotIn("continuity", text)
+
     def test_what_she_kept_watched_and_felt(self):
         self.write("relationship.jsonl", [{"id": "rel-1", "kind": "moment", "moment": "note",
                                            "text": "Robin taught me a card trick", "happened_on": "2027-12-14",

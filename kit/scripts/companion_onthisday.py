@@ -35,9 +35,36 @@ WARM = re.compile(
 )
 MACHINERY = re.compile(
     r"\b(ssh|sudo|error|config\w*|install\w*|restart\w*|cron|model|token|https?|api|server|docker|plugin|python|"
-    r"script|repo|commit|logs?|gateway|deploy\w*|update|debug\w*|terminal|prompt|json|yaml|bug|fix\w*)\b",
+    r"script|repo|commit|logs?|gateway|deploy\w*|update|debug\w*|terminal|prompt|json|yaml|bug|fix\w*|linux|"
+    r"kernel|firmware|unlock\w*|attached|attachment|screenshot|cache|folder|files?|disk|"
+    r"router|wifi|bluetooth|usb|app|apk)\b",
     re.I,
 )
+# What a stored message carries that he did not say: the context block an older hook
+# appended to his words, and the notes a client adds for an attachment. A day's line
+# was scored with all of it, so a tech-support question with a screenshot outscored
+# everything he had said that day.
+SNAPSHOT_MARKERS = (
+    "<!-- tamanitomo:continuity:begin -->",
+    "<!-- companion-kit:continuity:begin -->",
+    "\n\n[Current time: ",
+)
+ATTACHMENT_NOTE = re.compile(
+    r"^\s*\[(?:(?:image|file|photo|audio|video|voice|document)[^\]\n]*attached[^\]\n]*|"
+    r"screenshot|image|photo|voice note|sticker)\]\s*$",
+    re.I | re.M,
+)
+
+
+def own_words(text):
+    """His message as he wrote it: no appended context block, no attachment notes."""
+    text = str(text or "")
+    for marker in SNAPSHOT_MARKERS:
+        if marker in text:
+            text = text.split(marker, 1)[0]
+    return ATTACHMENT_NOTE.sub("", text).strip()
+
+
 PATHS = re.compile(r"(?:/[\w.-]+){2,}|https?://|\w:\\\\")
 LABELS = {1: "A month ago", 3: "Three months ago", 6: "Six months ago"}
 YEARS = {
@@ -117,14 +144,14 @@ def said(c, days):
             for record in view.forward(start, 0, end, end_inclusive=False):
                 if record.speaker != "owner":
                     continue
-                points = score(record.content)
+                points = score(own_words(record.content))
                 if points > best[0]:
                     best = (points, record)
             if best[1] is not None:
                 record = best[1]
                 channel = record.channel or {"telegram": "Telegram", "matrix": "Matrix", "workspace": "the app", "terminal": "a terminal",
                                              "api": "another app"}.get(record.source_kind, "")  # fmt: skip
-                found[day] = (_quote(record.content), channel)
+                found[day] = (_quote(own_words(record.content)), channel)
         return found
 
     try:
