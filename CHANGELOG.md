@@ -1,3 +1,33 @@
+## 3.65.0 — Trouble that ends, and more to do (2026-11-28)
+
+- **Lasting trouble no longer piles up.** Each day's luck is rolled on its own, so the same trouble could come back
+  the day after it ended and a second could start while the first was still going on. From today a lasting trouble
+  (a cold, a broken washing machine, a leaking tap, a cracked phone screen) does not start while another is going on,
+  nor within three weeks of the last time the same one happened; that day gets another misfortune that fits instead,
+  so one day in twenty is still lucky and five unlucky. Days before today keep the rolls they had.
+- **The end of a lasting trouble is part of her day.** It used to stop without a word, so nothing told her it had
+  changed. Now the day it ends says so, once ("Over now: … the washing machine works again, so laundry is back at
+  home"). The owner can put one right early with `companion_needs.py fix` (`--day` when more than one is going on,
+  `--how` for a few words): that day she hears it was put right, the day's plan notes it, and it weighs on nothing
+  after. She is never handed a way to wish trouble away.
+- **Stepping out of a recorded shower is the shower.** A shower recorded as `bathing` counted for nothing unless a
+  separate `shower` care action came with it, and that action was charged ten more minutes on the way out; without
+  one, the clean pajamas could be refused for want of a shower. Leaving the bath now records it, and a shower action
+  written on the way out costs no extra time.
+- **A coat, jacket or cardigan is not washed after one wear.** Outerwear went in the hamper whenever it came off, like
+  a T-shirt; with one cardigan in a starter closet it was unwearable from the first time it came off until a load.
+  Like shoes, it now stays wearable.
+- **More to do.** 51 new ideas join the palette a day's ideas are drawn from: everyday outings (a farmers' market,
+  thrift shops, a cafe she has never been to, a library haul, a museum afternoon, a film on a big screen), classes and
+  hobbies among strangers (drop-in yoga or dance, a cooking class, a drawing session, a volunteer shift), small
+  adventures (a day at the coast, a long bike ride, a small town's main street, a state-park hike) and a winter of
+  their own (ice skating, holiday lights, a winter market, soup for days, a jigsaw left out on the table). All are
+  solo or among strangers, so none needs company she does not have.
+- **A samey week is said plainly.** When nearly all of her waking hours this past week were at home, or she went out
+  to only a couple of places, the day's ideas say so in words and invite a change, never as a number or a duty ("A
+  familiar week can be a good one"). It reads the recorded place of each moment, never the sentences, and stays
+  quiet while a cold or a rough night makes staying in right.
+
 ## 3.64.0 — Her facts stay quick to recall for good (2026-11-28)
 
 - **Automatic recall no longer switches itself off as the facts ledger grows.** The callback that runs on every turn

@@ -1269,6 +1269,779 @@
    "setting": "home",
    "hours": 2,
    "note": ""
+  },
+  {
+   "id": "farmers-market-morning",
+   "title": "a farmers' market early, before the good bread is gone",
+   "tags": [
+    "food",
+    "local"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "local",
+   "hours": 2,
+   "note": "Talk to a stallholder about one thing she has never cooked."
+  },
+  {
+   "id": "thrift-hunt",
+   "title": "thrift shops for one good find among a lot of nonsense",
+   "tags": [
+    "browsing",
+    "city"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 2.5,
+   "note": "Trying things on counts. Coming home with nothing counts too."
+  },
+  {
+   "id": "new-cafe",
+   "title": "a cafe she has never been to, and the seat by the window",
+   "tags": [
+    "food",
+    "quiet",
+    "city"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 1.5,
+   "note": "Somewhere new on purpose, not the usual place."
+  },
+  {
+   "id": "library-haul",
+   "title": "a library visit with no list, leaving with too many books",
+   "tags": [
+    "reading",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "local",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "museum-afternoon",
+   "title": "a whole afternoon in a museum she has not been to yet",
+   "tags": [
+    "culture",
+    "city",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 4,
+   "note": ""
+  },
+  {
+   "id": "big-screen-film",
+   "title": "a new film on a big screen, popcorn included",
+   "tags": [
+    "culture",
+    "playful"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "bookshop-event",
+   "title": "an author reading or a talk at a bookshop or library",
+   "tags": [
+    "reading",
+    "culture"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "none",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "botanical-garden",
+   "title": "a botanical garden, whatever happens to be in flower",
+   "tags": [
+    "nature",
+    "quiet"
+   ],
+   "season": "spring",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "nature",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "makers-market",
+   "title": "a craft fair or makers' market, to see how other people make things",
+   "tags": [
+    "making",
+    "browsing"
+   ],
+   "season": "autumn",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "plant-nursery",
+   "title": "a plant nursery, coming home with one more plant than planned",
+   "tags": [
+    "nature",
+    "home"
+   ],
+   "season": "spring",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "local",
+   "hours": 1.5,
+   "note": ""
+  },
+  {
+   "id": "antique-mall",
+   "title": "an antique mall, inventing a story for the strangest object",
+   "tags": [
+    "browsing",
+    "curiosity"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "stationery-shop",
+   "title": "a stationery shop for one good pen and a notebook",
+   "tags": [
+    "browsing",
+    "writing"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 1,
+   "note": ""
+  },
+  {
+   "id": "historic-house",
+   "title": "a historic house or a local history museum, reading every sign",
+   "tags": [
+    "culture",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "planetarium",
+   "title": "a planetarium show, then looking up on the walk home",
+   "tags": [
+    "learning",
+    "curiosity"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "aquarium-weekday",
+   "title": "an aquarium or a zoo on a quiet weekday morning",
+   "tags": [
+    "nature",
+    "playful"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "moderate",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "comedy-night",
+   "title": "a stand-up comedy night in a small club",
+   "tags": [
+    "culture",
+    "playful"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "open-mic-listen",
+   "title": "an open mic night, just to listen",
+   "tags": [
+    "music",
+    "culture"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "none",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "outdoor-concert",
+   "title": "a free concert in a park on a warm evening",
+   "tags": [
+    "music",
+    "outdoors"
+   ],
+   "season": "summer",
+   "energy": "low",
+   "cost": "none",
+   "social": "crowd",
+   "setting": "outdoors",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "local-game",
+   "title": "a local sports game from the cheap seats, cheering for whoever",
+   "tags": [
+    "playful",
+    "city"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "bowling-badly",
+   "title": "bowling badly at an alley on a weeknight",
+   "tags": [
+    "playful"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "arcade-tokens",
+   "title": "an old arcade or a pinball bar, for a fistful of tokens",
+   "tags": [
+    "playful"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "errands-with-a-treat",
+   "title": "the week's errands, ending with a pastry somewhere new",
+   "tags": [
+    "practical",
+    "food"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "solo",
+   "setting": "local",
+   "hours": 2,
+   "note": "The errands are the excuse; the pastry is the point."
+  },
+  {
+   "id": "drop-in-yoga",
+   "title": "a drop-in yoga or stretch class somewhere new",
+   "tags": [
+    "exercise",
+    "rest"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "local",
+   "hours": 1.5,
+   "note": ""
+  },
+  {
+   "id": "dance-class",
+   "title": "a drop-in dance class, any style, nobody watching",
+   "tags": [
+    "exercise",
+    "playful",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "high",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 1.5,
+   "note": ""
+  },
+  {
+   "id": "cooking-class",
+   "title": "a cooking class for a dish she has only ever ordered",
+   "tags": [
+    "food",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "moderate",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "drawing-session",
+   "title": "a drop-in drawing session at a studio or the library",
+   "tags": [
+    "art",
+    "learning"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "local",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "glaze-day",
+   "title": "a glazing session: paint the pieces that survived the kiln",
+   "tags": [
+    "making",
+    "art"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "volunteer-shift",
+   "title": "a volunteer shift somewhere that needs hands: a food bank, an animal shelter",
+   "tags": [
+    "generous",
+    "local"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "none",
+   "social": "crowd",
+   "setting": "local",
+   "hours": 3,
+   "note": "Staff and strangers, not her own people; she can go back if it suited her."
+  },
+  {
+   "id": "photo-walk",
+   "title": "a photo walk: one hour, twenty pictures, keep three",
+   "tags": [
+    "art",
+    "walking",
+    "noticing"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "none",
+   "social": "solo",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "sketch-walk",
+   "title": "a sketch walk, stopping wherever something is worth drawing",
+   "tags": [
+    "art",
+    "walking",
+    "quiet"
+   ],
+   "season": "any",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "local",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "long-bike-ride",
+   "title": "a long bike ride on a trail, with a snack stop halfway",
+   "tags": [
+    "exercise",
+    "outdoors"
+   ],
+   "season": "any",
+   "energy": "high",
+   "cost": "none",
+   "social": "solo",
+   "setting": "outdoors",
+   "hours": 4,
+   "note": ""
+  },
+  {
+   "id": "coast-day",
+   "title": "a day trip to the coast, whatever the weather",
+   "tags": [
+    "adventure",
+    "travel",
+    "water"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "moderate",
+   "social": "solo",
+   "setting": "water",
+   "hours": 8,
+   "note": "An off-season beach is emptier and better for walking."
+  },
+  {
+   "id": "state-park-hike",
+   "title": "a proper hike in a state park, boots and a packed lunch",
+   "tags": [
+    "outdoors",
+    "exercise",
+    "nature"
+   ],
+   "season": "autumn",
+   "energy": "high",
+   "cost": "low",
+   "social": "solo",
+   "setting": "nature",
+   "hours": 5,
+   "note": ""
+  },
+  {
+   "id": "paddle-hour",
+   "title": "an hour on a lake in a rented kayak or on a paddleboard",
+   "tags": [
+    "water",
+    "exercise"
+   ],
+   "season": "summer",
+   "energy": "high",
+   "cost": "moderate",
+   "social": "solo",
+   "setting": "water",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "small-town-day",
+   "title": "a drive to a small town nearby to walk its main street",
+   "tags": [
+    "adventure",
+    "travel"
+   ],
+   "season": "any",
+   "energy": "medium",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 6,
+   "note": ""
+  },
+  {
+   "id": "back-roads-drive",
+   "title": "a drive on back roads with a playlist and no hurry",
+   "tags": [
+    "adventure",
+    "music"
+   ],
+   "season": "autumn",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "outdoors",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "picnic-for-one",
+   "title": "a picnic for one with a good book and a blanket",
+   "tags": [
+    "outdoors",
+    "food",
+    "reading"
+   ],
+   "season": "spring",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "outdoors",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "turning-leaves",
+   "title": "a walk somewhere the leaves are turning",
+   "tags": [
+    "nature",
+    "noticing"
+   ],
+   "season": "autumn",
+   "energy": "medium",
+   "cost": "none",
+   "social": "solo",
+   "setting": "nature",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "orchard-visit",
+   "title": "an orchard or a pumpkin patch, mostly for the smell of it",
+   "tags": [
+    "nature",
+    "food"
+   ],
+   "season": "autumn",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "nature",
+   "hours": 3,
+   "note": ""
+  },
+  {
+   "id": "garden-something",
+   "title": "plant something in a pot or a bed and promise to water it",
+   "tags": [
+    "nature",
+    "home"
+   ],
+   "season": "spring",
+   "energy": "medium",
+   "cost": "low",
+   "social": "solo",
+   "setting": "home",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "ice-skating",
+   "title": "ice skating at a rink, holding the wall at first",
+   "tags": [
+    "exercise",
+    "playful"
+   ],
+   "season": "winter",
+   "energy": "high",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "holiday-lights",
+   "title": "a walk or a slow drive to see the holiday lights",
+   "tags": [
+    "noticing",
+    "outdoors"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "city",
+   "hours": 1.5,
+   "note": ""
+  },
+  {
+   "id": "winter-market",
+   "title": "a winter market for hot cider and things nobody needs",
+   "tags": [
+    "food",
+    "browsing"
+   ],
+   "season": "winter",
+   "energy": "medium",
+   "cost": "low",
+   "social": "crowd",
+   "setting": "city",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "frost-walk",
+   "title": "a walk on a frosty morning while the grass is still white",
+   "tags": [
+    "outdoors",
+    "quiet"
+   ],
+   "season": "winter",
+   "energy": "medium",
+   "cost": "none",
+   "social": "solo",
+   "setting": "outdoors",
+   "hours": 1.5,
+   "note": ""
+  },
+  {
+   "id": "hot-chocolate-ranking",
+   "title": "hot chocolate at three places, ranked without mercy",
+   "tags": [
+    "food",
+    "playful",
+    "city"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "city",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "film-day-under-a-blanket",
+   "title": "a film day under a blanket, two films back to back",
+   "tags": [
+    "rest",
+    "culture"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "home",
+   "hours": 4,
+   "note": ""
+  },
+  {
+   "id": "winter-baking",
+   "title": "a batch of winter cookies, and the house smelling of them",
+   "tags": [
+    "food",
+    "making"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "home",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "soup-for-days",
+   "title": "a big pot of soup from scratch, enough for days",
+   "tags": [
+    "food",
+    "patience"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "home",
+   "hours": 2.5,
+   "note": ""
+  },
+  {
+   "id": "jigsaw-on-the-table",
+   "title": "a big jigsaw puzzle started on the table and left out",
+   "tags": [
+    "quiet",
+    "patience"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "home",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "learn-to-knit",
+   "title": "learn to knit or crochet something small: a hat, a coaster",
+   "tags": [
+    "making",
+    "learning",
+    "patience"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "low",
+   "social": "solo",
+   "setting": "home",
+   "hours": 2,
+   "note": ""
+  },
+  {
+   "id": "year-in-a-notebook",
+   "title": "go through the year in a notebook: what to keep, what to drop",
+   "tags": [
+    "reflective",
+    "writing"
+   ],
+   "season": "winter",
+   "energy": "low",
+   "cost": "none",
+   "social": "solo",
+   "setting": "home",
+   "hours": 1.5,
+   "note": ""
   }
  ]
 }

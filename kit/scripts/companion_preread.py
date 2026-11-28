@@ -418,6 +418,84 @@ def commitments_block(c, now):
     )
 
 
+LATELY_DAYS = 7
+# Hours awake on record before the week can be said to have a shape at all.
+LATELY_ENOUGH_HOURS = 24
+
+
+def lately(c, now, days=LATELY_DAYS):
+    """Where her waking hours went this past week, by the place each record names:
+    {"home": share of the time at home, "out": the places she went, most time first}.
+    None with too little on record. Asleep is not counted, a gap counts for at most
+    two hours, and nothing is read from the words."""
+    import companion_presence as presence
+
+    since = now - dt.timedelta(days=days)
+    spent = {}
+    later = now
+    for row in presence.events(c):
+        try:
+            at = dt.datetime.fromisoformat(str(row["recorded_at"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=dt.timezone.utc)
+        if at > now:
+            continue
+        hours = min(2.0, max(0.0, (later - max(at, since)).total_seconds() / 3600))
+        later = at
+        state = row.get("state") or {}
+        place = str(state.get("place") or "")
+        if place and not state.get("asleep"):
+            spent[place] = spent.get(place, 0.0) + hours
+        if at <= since:
+            break
+    total = sum(spent.values())
+    if total < LATELY_ENOUGH_HOURS:
+        return None
+    out = sorted(
+        (p for p in spent if p not in ("home", "out")), key=lambda p: -spent[p]
+    )
+    return {"home": spent.get("home", 0.0) / total, "out": out}
+
+
+def lately_line(c, now):
+    """One line when the week has gone samey: mostly at home, or out to only a
+    couple of places. Not while a cold or a rough night makes staying in right."""
+    try:
+        import companion_needs
+        import companion_places
+
+        today = now.astimezone(_tz(c)).date()
+        unwell = [
+            row
+            for row in [
+                companion_needs.luck(c, today),
+                *companion_needs.going_on(c, today),
+            ]
+            if any(k.startswith("energy") for k in (row.get("effect") or {}))
+        ]
+        week = None if unwell else lately(c, now)
+        names = {p["id"]: p.get("name") or p["id"] for p in companion_places.places(c)}
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    if not week or (week["home"] < 0.8 and len(week["out"]) > 2):
+        return ""
+    went = [names.get(p, p) for p in week["out"][:4]]
+    where = (
+        "you went out to "
+        + (", ".join(went[:-1]) + " and " + went[-1] if len(went) > 1 else went[0])
+        if went
+        else "you have hardly been anywhere else"
+    )
+    share = "nearly all" if week["home"] >= 0.9 else "most"
+    return (
+        f"[Lately: {share} of your waking hours this past week were at home, and {where}. "
+        "A familiar week can be a good one. If a change would be welcome, one of these "
+        "ideas, or somewhere you have never been, is a fair way to spend part of today.]"
+    )
+
+
 def day_ideas(c, now):
     """A few things she could do today, rotated away from what she did lately.
 
@@ -465,6 +543,9 @@ def day_ideas(c, now):
         f"something of your own. When you actually do one, note it with `{cmd} chose --idea <id>` so it "
         "rotates out for a while.]"
     ]
+    samey = lately_line(c, now)
+    if samey:
+        lines.append(samey)
     for idea in ideas:
         bits = [
             x

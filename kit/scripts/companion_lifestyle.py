@@ -15,6 +15,10 @@ CATEGORIES = ("day", "active", "sleep", "underwear", "outerwear", "footwear")
 COVERS = ("top", "bottom", "full", "none")
 # Long enough for any real shower, short enough that an evening cannot be spent in one.
 MAX_BATH_MINUTES = 40
+# Worn and taken off without going in the hamper: shoes, and a coat, jacket or
+# cardigan, which nobody washes after one wear. The starter closet has one
+# cardigan, and it was unwearable from the first time it came off until a load.
+STAYS_CLEAN = ("footwear", "outerwear")
 GUIDANCE = """EVERYDAY LIFE: Follow the routine anchors, including meals, getting ready, interests,
 exercise, errands and time outside. Choose specific places and enjoyable activities that fit your
 personality. These are your own outings: never real bookings, and never claims about the human. Carry an
@@ -46,7 +50,9 @@ DAILY RHYTHM GATES & ACTIVITY-APPROPRIATE DRESS:
 Use care_actions for NEW completed actions in order: brush_teeth, shower, laundry_start,
 laundry_finish, shop. Each action is {kind, items: []}; laundry actions list clothing IDs.
 Laundry finish requires an earlier start and 90 minutes to wash and dry. Starting is not finishing.
-Removed washable clothes go in the hamper and cannot be put back on until laundry finishes.
+Removed washable clothes go in the hamper and cannot be put back on until laundry finishes; shoes
+and outerwear (a coat, jacket or cardigan) stay wearable. Stepping out of a recorded shower or
+bath (outfit "bathing") is the shower itself: it counts without a separate shower action.
 Continuing to wear the current clothes is allowed for less than 24 hours; then change to clean pieces. Brush teeth today before putting on fresh clothes;
 shower within two hours before changing into pajamas. Record care honestly,
 with brief care/text explaining what happened; do not copy actions from a previous tick.
@@ -220,6 +226,9 @@ def evolve(c, data, outfit, previous, closet, now):
     from companion_presence import undress
 
     still_bathing = undress({"outfit": outfit})[0] == "bathing"
+    # Whether this record steps out of a recorded shower or bath. Read from the
+    # recorded `bathing` state, never the sentence.
+    was_bathing = bool(previous) and undress(previous["state"])[0] == "bathing"
     if previous:
         before = previous["state"]
         same = data.get("activity_change") == "continue" or data.get(
@@ -234,7 +243,6 @@ def evolve(c, data, outfit, previous, closet, now):
         # of SUNbathing fail for taking too long in a shower it was never in. It also
         # only fires while she is STILL in the bath -- rejecting "stepping out of the
         # shower" blocked the very transition it was asking for.
-        was_bathing = undress(before)[0] == "bathing"
         if was_bathing and still_bathing and elapsed_activity > MAX_BATH_MINUTES:
             raise ValueError(
                 f"A shower should not take longer than {MAX_BATH_MINUTES} minutes. "
@@ -291,10 +299,13 @@ def evolve(c, data, outfit, previous, closet, now):
         if previous
         else 0
     )
+    # A shower recorded on stepping out of the bath took its time in the bath
+    # records already; charging it again refused an honest "out of the shower"
+    # until ten more minutes had passed.
     required = sum(
         {
             "brush_teeth": 2,
-            "shower": 10,
+            "shower": 0 if was_bathing else 10,
             "laundry_start": 5,
             "laundry_finish": 5,
             "shop": 10,
@@ -348,6 +359,11 @@ def evolve(c, data, outfit, previous, closet, now):
             for i in items:
                 result["clothes"][i] = "clean"
             result["laundry"] = None
+    if was_bathing and not still_bathing and "shower" not in kinds:
+        # Stepping out of the shower is the shower. Without this the bath counted
+        # for nothing unless a separate shower action came with it, and the clean
+        # pajamas could then be refused for want of one.
+        result["shower_at"] = now.isoformat()
     entering = new_ids - old_ids
     if entering and previous:
         teeth = result["teeth_at"]
@@ -386,7 +402,7 @@ def evolve(c, data, outfit, previous, closet, now):
     for i in old_ids - new_ids:
         if result["clothes"].get(i) != "washing":
             result["clothes"][i] = (
-                "clean" if known.get(i, {}).get("category") == "footwear" else "dirty"
+                "clean" if known.get(i, {}).get("category") in STAYS_CLEAN else "dirty"
             )
     for i in old_ids - new_ids:
         result["wearing_since"].pop(i, None)

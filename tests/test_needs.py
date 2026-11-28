@@ -270,6 +270,159 @@ class TestLuckThatLasts:
                 ), f"{what} lasts but says nothing of what it means"
 
 
+def plain_rolls(by_day):
+    """Patch the seeded roll: {date: unlucky outcome}, every other day ordinary. The
+    settled days are forgotten on the way in and out, since they belong to the seed."""
+    from contextlib import contextmanager
+
+    names = {row[0]: index for index, row in enumerate(needs.LUCK["unlucky"])}
+
+    def seeded(c, day):
+        if day in by_day:
+            return "unlucky", 3, names[by_day[day]]
+        return "ordinary", 10, None
+
+    @contextmanager
+    def rolls():
+        needs._SETTLED.clear()
+        try:
+            with patch.object(needs, "_seeded", side_effect=seeded):
+                yield
+        finally:
+            needs._SETTLED.clear()
+
+    return rolls()
+
+
+WASHER = "the washing machine broke"
+COLD = "caught a cold"
+TAP = "the kitchen tap started leaking"
+
+
+class TestTroubleDoesNotPileUp:
+    START = needs.TROUBLE_RULES_FROM + dt.timedelta(days=10)
+
+    def day(self, n):
+        return self.START + dt.timedelta(days=n)
+
+    def test_no_new_lasting_trouble_while_one_is_going_on(self, companion):
+        with plain_rolls({self.day(0): WASHER, self.day(1): COLD}):
+            second = needs.luck(companion, self.day(1))
+        assert second["kind"] == "unlucky"
+        assert second["what"] != COLD and second["days"] == 1
+
+    def test_the_same_trouble_does_not_come_back_within_three_weeks(self, companion):
+        with plain_rolls({self.day(0): WASHER, self.day(5): WASHER}):
+            again = needs.luck(companion, self.day(5))
+        assert again["kind"] == "unlucky" and again["what"] != WASHER
+        with plain_rolls({self.day(0): WASHER, self.day(25): WASHER}):
+            assert needs.luck(companion, self.day(25))["what"] == WASHER
+
+    def test_a_stand_in_counts_against_the_days_after_it(self, companion):
+        rolls = {self.day(0): WASHER, self.day(4): WASHER, self.day(10): TAP}
+        with plain_rolls(rolls):
+            assert needs.luck(companion, self.day(4))["what"] == TAP
+            assert needs.luck(companion, self.day(10))["what"] != TAP
+
+    def test_days_before_the_rules_keep_the_rolls_they_had(self, companion):
+        before = needs.TROUBLE_RULES_FROM - dt.timedelta(days=10)
+        later = before + dt.timedelta(days=3)
+        with plain_rolls({before: WASHER, later: WASHER}):
+            assert needs.luck(companion, later)["what"] == WASHER
+
+    def test_every_lasting_trouble_says_how_it_ends(self):
+        for what, days, _, _ in needs.LUCK["unlucky"]:
+            assert days == 1 or needs.OVER.get(what), f"{what} never says it is over"
+
+
+class TestTroubleThatEnds:
+    WASHER = {
+        "kind": "unlucky",
+        "roll": 3,
+        "what": WASHER,
+        "days": 3,
+        "effect": {},
+        "means": "laundry means the laundromat or the sink until it is fixed",
+    }
+
+    def rolls(self, *broke_on):
+        def luck(c, day):
+            if day in broke_on:
+                return {**self.WASHER, "day": day.isoformat()}
+            return {"day": day.isoformat(), "kind": "ordinary", "roll": 10}
+
+        return patch.object(needs, "luck", side_effect=luck)
+
+    def test_put_right_early_is_said_that_day_and_then_it_is_gone(self, companion):
+        import companion_plan
+
+        broke = DAY.date() - dt.timedelta(days=1)
+        night(companion, at(23, day=-1), at(7))
+        companion_plan.settle(companion, DAY.date(), "A slow Tuesday", now=at(8))
+        with self.rolls(broke):
+            before = needs.render(companion, needs.compute(companion, at(9), stage=0))
+            entry = needs.fix(companion, at(10))
+            state = needs.compute(companion, at(11), stage=0)
+            text = needs.render(companion, state)
+            night(companion, at(23), at(7, day=1))
+            tomorrow = needs.compute(companion, at(9, day=1), stage=0)
+            natural_end = needs.ended(companion, broke + dt.timedelta(days=3))
+            with pytest.raises(ValueError, match="Nothing lasting"):
+                needs.fix(companion, at(12))
+        assert "Still going on: the washing machine broke" in before
+        assert entry["day"] == broke.isoformat() and entry["what"] == WASHER
+        assert state["going_on"] == []
+        assert (
+            "Put right today: the washing machine broke (since 2026-10-19): the "
+            "washing machine works again, so laundry is back at home." in text
+        )
+        assert "Still going on" not in text
+        assert tomorrow["going_on"] == [] and tomorrow["ended"] == []
+        assert natural_end == []
+        notes = [
+            r["change"] for r in companion_plan.read(companion, DAY.date())["history"]
+        ]
+        assert "luck: the washing machine broke put right" in notes
+
+    def test_one_that_runs_its_course_says_so_the_day_after(self, companion):
+        broke = DAY.date() - dt.timedelta(days=3)
+        night(companion, at(23, day=-1), at(7))
+        with self.rolls(broke):
+            state = needs.compute(companion, at(9), stage=0)
+            text = needs.render(companion, state)
+            next_day = needs.ended(companion, DAY.date() + dt.timedelta(days=1))
+        assert [r["what"] for r in state["ended"]] == [WASHER]
+        assert state["going_on"] == []
+        assert (
+            "Over now: the washing machine broke (since 2026-10-17, about 3 days): "
+            "the washing machine works again" in text
+        )
+        assert next_day == []
+
+    def test_todays_own_trouble_put_right_today_weighs_nothing(self, companion):
+        night(companion, at(23, day=-1), at(7))
+        with self.rolls(DAY.date()):
+            needs.fix(companion, at(15))
+            state = needs.compute(companion, at(16), stage=0)
+            text = needs.render(companion, state)
+        assert state["luck"]["fixed_at"]
+        assert "Today's luck" not in text
+        assert "Put right today: the washing machine broke" in text
+
+    def test_nothing_to_put_right_and_which_one(self, companion):
+        night(companion, at(23, day=-1), at(7))
+        with ordinary_luck(), pytest.raises(ValueError, match="Nothing lasting"):
+            needs.fix(companion, at(9))
+        both = (DAY.date() - dt.timedelta(days=1), DAY.date() - dt.timedelta(days=2))
+        with self.rolls(*both):
+            with pytest.raises(ValueError, match="say which with --day"):
+                needs.fix(companion, at(9))
+            entry = needs.fix(companion, at(9), day=both[1].isoformat())
+            left = needs.going_on(companion, DAY.date())
+        assert entry["day"] == both[1].isoformat()
+        assert [r["day"] for r in left] == [both[0].isoformat()]
+
+
 class TestHerContext:
     def test_nothing_to_say_when_all_is_well(self, companion):
         night(companion, at(23, day=-1), at(7))

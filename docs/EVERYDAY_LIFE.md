@@ -40,7 +40,10 @@ do not copy the previous record's actions. The final outfit is put on after them
 Brushing teeth requires two elapsed minutes and a shower ten. Fresh clothes require
 teeth brushed on the current local date. New pajamas also require a shower within
 two hours. Clothes may remain on through sleep/midnight, but washable items must be
-changed within 24 hours. Taking them off makes them dirty. Footwear is reusable.
+changed within 24 hours. Taking them off makes them dirty. Footwear and outerwear (a coat,
+jacket or cardigan) stay wearable. Stepping out of a recorded shower or bath (outfit
+`bathing`) records the shower itself, and a shower action written on the way out costs no
+further minutes.
 
 `laundry_start` lists worn items that are no longer in the final outfit. A later
 `laundry_finish` must list exactly that load, at least 90 minutes after its start.
@@ -92,6 +95,9 @@ Human absence is ordinary, not abandonment or a reason to wait for a message.
 Suggestions are invitations with varied activity tags; repeating an enjoyed hobby
 is allowed. The pre-read includes the companion's own retained interests and
 progress notes as well as rotating ideas and recurring people with their IDs.
+When nearly all of her waking hours this past week were at home, or she went out to
+only a couple of places, the ideas say so in words (read from each record's `place`,
+never its sentences; not while a cold or a rough night is going on).
 `companion_life.py add-idea --title "same title" --note "progress; next step"`
 updates an ongoing idea. The work window invites creating, practicing, developing
 projects and researching specific questions instead of defaulting to reading.
@@ -152,6 +158,14 @@ day 2 of about 3") and in her needs; a good night never cancels a cold. Her day 
 she woke, so a rough night belongs to the morning after it. A lucky or unlucky day is noted once
 in that day's plan by the meters job (every day has one now), reaches every run's context as
 part of her day, and shows in the Home needs tooltip.
+
+Lasting trouble does not pile up: from 2026-11-28 a lasting one does not start while another is
+going on, nor within three weeks of the same one, and that day gets another misfortune that fits
+instead (the lucky and unlucky shares are unchanged). The day a lasting trouble ends says so
+once ("Over now: ... the washing machine works again"). The owner can put one right early with
+`companion_needs.py --home HOME fix` (`--day YYYY-MM-DD` names it when more than one is going on,
+`--how` adds a few words); it is recorded in `luck-fixes.jsonl`, noted in the day's plan, told to
+her that day ("Put right today: ...") and weighs on nothing after.
 
 `companion_needs.py --home HOME show` prints the current needs; `luck` prints today's roll.
 
