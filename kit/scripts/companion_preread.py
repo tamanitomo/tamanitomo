@@ -206,6 +206,9 @@ def preread(c, now=None, job=None):
     except (OSError, ValueError):
         pass
     out.append(day_ideas(c, now))
+    friends = friends_block(c, now, job)
+    if friends:
+        out.append(friends)
     import companion_life
     import companion_lifestyle
 
@@ -732,6 +735,7 @@ def day_ideas(c, now):
                 + (f" ({p['relation'][:80]})" if p.get("relation") else "")
                 + (f", last seen {seen} days ago" if seen is not None else "")
                 + (f", in touch {spoke} days ago" if spoke is not None else "")
+                + (", drifting apart" if _drifting(life, p, now) else "")
                 + (f"; last you heard ({news['on']}): {news['text']}" if news else "")
             )
         lines.append(
@@ -759,6 +763,23 @@ def day_ideas(c, now):
             '"..." --cadence weekly|fortnightly|monthly`; after that they recur.]'
         )
     return "\n".join(lines)
+
+
+def _drifting(life, person, now):
+    try:
+        return life.drifting(person, now.date())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def friends_block(c, now, job=None):
+    """Their side: someone reaching out, a plan that fell through, untold news."""
+    try:
+        import companion_life
+
+        return "\n".join(companion_life.friends_lines(c, now, job))
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        return ""
 
 
 STUCK_SLEEP_HOURS = 10

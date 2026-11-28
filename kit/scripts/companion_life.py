@@ -531,6 +531,162 @@ def people_due(root, day=None, count=3):
     return rows[:count] if count else rows
 
 
+# --- their side --------------------------------------------------------------
+#
+# Her people existed only when she went to them: nobody ever texted first, had
+# news of their own, or cancelled. A friend's side is seeded like the day's luck,
+# so every job asks and gets the same day: on about one day in five for someone
+# she sees weekly (one in ten fortnightly, one in twenty monthly) they reach out.
+# At most one person a day, so they never crowd out the human. Unanswered, it is
+# still there the next day, and then it lapses without a word.
+REACH_ODDS = {"weekly": 1 / 5, "fortnightly": 1 / 10, "monthly": 1 / 20}
+REACH_KINDS = (
+    "texted to see how you are",
+    "texted with news of their own",
+    "texted wanting to make a plan",
+    "sent you something that made them think of you",
+)
+# A plan with someone, today: about one in eight falls through on their side.
+CANCEL_ODDS = 1 / 8
+# Out of touch for this many of their usual gaps: drifting.
+DRIFT_GAPS = 3
+UNTOLD_DAYS = 7
+
+
+def _unit(*parts):
+    raw = hashlib.sha256("|".join(str(p) for p in parts).encode()).digest()
+    return int.from_bytes(raw[:4], "big") / 2**32
+
+
+def _heard_since(person, day):
+    """Whether she saw or talked to them on or after `day`."""
+    for key in ("last_seen", "last_contact"):
+        try:
+            if dt.date.fromisoformat(str(person.get(key) or "")[:10]) >= day:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def reach_out(root, day, salt=""):
+    """Someone of hers reaching out first, today or (unanswered) yesterday:
+    {"id", "name", "on", "what", "days_ago"}, or None."""
+    if isinstance(day, str):
+        day = dt.date.fromisoformat(day)
+    people = sorted(
+        (p for p in cast(root) if p.get("own")), key=lambda p: str(p.get("id"))
+    )
+    for back in (0, 1):
+        on = day - dt.timedelta(days=back)
+        hits = []
+        for p in people:
+            odds = REACH_ODDS.get(p.get("cadence", "fortnightly"), 1 / 10)
+            roll = _unit(salt, p["id"], on.isoformat(), "reach")
+            if roll < odds:
+                hits.append((roll, p))
+        if not hits:
+            continue
+        _, person = min(hits, key=lambda h: h[0])
+        if _heard_since(person, on):
+            return None
+        what = REACH_KINDS[
+            int(_unit(salt, person["id"], on.isoformat(), "kind") * len(REACH_KINDS))
+        ]
+        return {
+            "id": person["id"],
+            "name": person.get("name", "someone"),
+            "on": on.isoformat(),
+            "what": what,
+            "days_ago": back,
+        }
+    return None
+
+
+def cancelled(root, day, salt=""):
+    """Today's commitments that name someone of hers who has had to cancel."""
+    if isinstance(day, str):
+        day = dt.date.fromisoformat(day)
+    today = WEEKDAY_NAMES[day.weekday()]
+    people = [p for p in cast(root) if p.get("own") and p.get("name")]
+    out = []
+    for x in commitments(root):
+        if x.get("day") != today:
+            continue
+        text = f"{x.get('activity', '')} {x.get('setting', '')}".casefold()
+        for p in people:
+            if not re.search(r"\b" + re.escape(p["name"].casefold()) + r"\b", text):
+                continue
+            if _unit(salt, p["id"], day.isoformat(), x.get("id"), "cancel") < CANCEL_ODDS:
+                out.append({"id": p["id"], "name": p["name"], "plan": x})
+    return out
+
+
+def drifting(person, day):
+    """Whether someone has been out of touch for DRIFT_GAPS of their usual gaps."""
+    spacing = {"weekly": 7, "fortnightly": 14, "monthly": 30}
+    want = spacing.get(person.get("cadence", "fortnightly"), 14)
+    gap = person.get("days_since_contact", person.get("days_since"))
+    return isinstance(gap, int) and gap >= DRIFT_GAPS * want
+
+
+def friends_lines(c, now, job=None, said=None):
+    """Their side of things for a run's pre-read: someone reaching out, a plan that
+    fell through, and (in the runs that choose whether to write) news of a friend's
+    she has not passed on to the human. A few lines at most; never raises."""
+    out = []
+    try:
+        day = now.astimezone(_tz(c)).date()
+        salt = f"{getattr(c, 'profile', '')}|{c.agent}"
+        cmd_note = "`--spoke-to <id>` on your next `transition` or `continue`"
+        reached = reach_out(c.life, day, salt)
+        if reached:
+            when = "yesterday" if reached["days_ago"] else "today"
+            out.append(
+                f"[{reached['name']} [id={reached['id']}] {reached['what']} {when}"
+                + (" and you haven't answered yet" if reached["days_ago"] else "")
+                + ". What they said is yours to decide. Answering is contact: "
+                + cmd_note
+                + ".]"
+            )
+        for row in cancelled(c.life, day, salt):
+            out.append(
+                f"[{row['name']} had to cancel today's {row['plan'].get('activity', 'plan')}: "
+                "something came up on their side. It is your commitment to update.]"
+            )
+    except Exception:  # noqa: BLE001 -- their side is a line, never the run
+        out = []
+    if job not in ("autonomy", "window"):
+        return out
+    try:
+        untold = []
+        since = now - dt.timedelta(days=UNTOLD_DAYS)
+        for p in cast(c.life):
+            news = p.get("news") or {}
+            try:
+                heard = dt.date.fromisoformat(str(news.get("on"))[:10])
+            except ValueError:
+                continue
+            if heard < since.astimezone(_tz(c)).date():
+                continue
+            if said is None:
+                import companion_loops
+
+                said = [t for _, t in companion_loops._her_words(c, since, now)[0]]
+            name = re.compile(r"\b" + re.escape(str(p.get("name", ""))) + r"\b", re.I)
+            if not any(name.search(t) for t in said):
+                untold.append(f"{p['name']} ({news['text'][:90]})")
+        if untold:
+            out.append(
+                f"[Friend news you have not mentioned to {c.human}: "
+                + "; ".join(untold[:2])
+                + ".]"
+            )
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 # --- commitments -----------------------------------------------------------
 #
 # Weekly anchors are suggestions, and suggestions lose to whatever is easiest:
