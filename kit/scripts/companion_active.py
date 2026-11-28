@@ -214,12 +214,21 @@ def intended_plan(c, now=None):
         if not plan:
             return ""
         lines = []
-        lines.append(f"**Intended day**: {plan.get('intent','')}")
+        local = (now or dt.datetime.now(_tz(c))).astimezone(_tz(c))
+        ahead = str(plan.get("date") or "") > local.date().isoformat()
+        lines.append(
+            f"**{'Plan for tomorrow' if ahead else 'Intended day'}**"
+            + (f" ({plan['date']})" if ahead else "")
+            + f": {plan.get('intent','')}"
+        )
         if plan.get("theme"):
             lines.append(f"**Theme / Archetype**: {plan.get('theme')}")
         outfit = plan.get("laid_out_outfit")
         if outfit:
-            lines.append(f"**Clothes laid out last night**: {', '.join(outfit)}")
+            lines.append(
+                f"**Clothes laid out{' for the morning' if ahead else ' last night'}**: "
+                + ", ".join(outfit)
+            )
         if plan.get("notes"):
             lines.append(f"**Notes**: {plan.get('notes')}")
         lines.append("")

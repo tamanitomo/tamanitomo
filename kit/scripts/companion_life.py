@@ -975,7 +975,10 @@ def planning_for(c, now):
     return life_day(c, now) + dt.timedelta(days=1)
 
 
-def read_tomorrow_plan(root, now=None):
+def read_tomorrow_plan(root, now=None, for_day=None):
+    """The plan she made at her last wind-down. With `for_day`, only a plan for that
+    day: the routine of today must not run tomorrow's plan, which the wind-down writes
+    before midnight. Otherwise a plan for today or tomorrow."""
     root = pathlib.Path(root)
     path = root / "tomorrow.json"
     if not path.exists():
@@ -984,10 +987,13 @@ def read_tomorrow_plan(root, now=None):
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or not data.get("intent"):
             return None
-        if now:
+        plan_date = data.get("date")
+        if for_day is not None:
+            if plan_date and plan_date != for_day.isoformat():
+                return None
+        elif now:
             today_str = now.date().isoformat()
             tomorrow_str = (now.date() + dt.timedelta(days=1)).isoformat()
-            plan_date = data.get("date")
             if plan_date and plan_date not in (today_str, tomorrow_str):
                 return None
         return data
@@ -1184,7 +1190,9 @@ def routine(root, now, agent="the companion"):
             return None
         return t.hour * 60 + t.minute
 
-    plan = read_tomorrow_plan(root, now)
+    # Today's routine runs today's plan only: between the wind-down and midnight the
+    # plan on file is already tomorrow's.
+    plan = read_tomorrow_plan(root, now, for_day=now.date())
     catalog = data.get("routines_catalog", {})
     if plan and plan.get("anchors"):
         items = [
