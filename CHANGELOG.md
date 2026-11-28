@@ -1,3 +1,14 @@
+## 3.55.0 — Recall for the long run (2026-11-27)
+
+- **An explicit question searches the whole conversation archive, both sides.** Hermes's session store keeps a year
+  (`sessions.retention_days`) and can be pruned by hand, while the vault's archive keeps every message; recall read the
+  archive only when the session store was missing, and only the human's side. A full-text index of the archive
+  (`companion_archive_index`, SQLite FTS5, a cache in the companion's state folder that the archive run keeps current)
+  now answers every explicit question: what the human said, however long ago, and the companion's own words, marked
+  `companion_own_words` (what she said then: not facts about the human, and possibly mistaken; three at most). A
+  message the session store already returned is not repeated. Recall only reads the index, so a context build still
+  writes nothing; without FTS5 or before the first archive run, the old scan stands in as before.
+
 ## 3.54.0 — What they send you, kept (2026-11-27)
 
 - **The photos, documents and videos the human sends are kept.** Hermes caches inbound media for a day (its gateway

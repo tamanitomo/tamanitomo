@@ -13,6 +13,7 @@ import json
 import pathlib
 import re
 import sys
+import sqlite3
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -251,6 +252,55 @@ def _archive_hits(c, words, deadline, limit=12):
     return hits[:limit]
 
 
+def _indexed_archive_hits(c, words, deadline, skip_ids, limit=12, own=3):
+    """[(score, row)] from the whole conversation archive through its full-text index (companion_archive_index),
+    both sides: the human's words as before, the companion's own (at most `own`) marked as hers. A message the session
+    store already returned is skipped. None when the index cannot be used (no FTS5), so the old scan stands in.
+    """
+    try:
+        import companion_archive_index as index
+    except ImportError:
+        return None
+    if not index.available():
+        return None
+    try:  # read-only: the archive run keeps the index up to date (a context build writes nothing)
+        rows = index.search(c, words, limit=limit * 4)
+    except (sqlite3.Error, OSError):
+        return None
+    if rows is None:
+        return None
+    need = min(2, len(words))
+    hits, mine = [], 0
+    for row in rows:
+        if row["id"] and row["id"] in skip_ids:
+            continue
+        matched = _matched(row["text"], words)
+        if len(matched) < need:
+            continue
+        if row["who"] == "owner":
+            kind, bonus = "human_statement_requires_interpretation", 0.1
+        elif row["who"] == "companion" and mine < own:
+            kind, bonus = "companion_own_words", 0.0
+            mine += 1
+        else:
+            continue
+        hits.append(
+            (
+                len(matched) + bonus,
+                {
+                    "source": f"archive:{row['file']}:{row['line']}",
+                    "matched": sorted(matched),
+                    "recorded_at": row["at"],
+                    "kind": kind,
+                    "excerpt": snippet(row["text"], words),
+                },
+            )
+        )
+        if len(hits) >= limit:
+            break
+    return hits
+
+
 def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     stop = stopwords(c)
     words = implicit_terms(c, query) if implicit else terms(query[:4000], stop)
@@ -269,7 +319,9 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
             "hypothetical, correction or negation is not proof an event happened. No matches "
             "cannot prove never. Never infer a count or a date from missing records. "
             "Active corrected facts take precedence over older quotes; historical statements may be outdated. "
-            "Relative dates belong to the quoted message's timestamp, not today."
+            "Relative dates belong to the quoted message's timestamp, not today. "
+            "companion_own_words are your own earlier words: what you said then, not facts about the human, "
+            "and possibly mistaken."
         ),
         "results": [],
         "warnings": [],
@@ -395,6 +447,9 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
     )
     db = c.home / "state.db"
     searched_sessions = False
+    returned = (
+        set()
+    )  # the session store's message ids, so the archive does not repeat them
     if db.exists() and time.monotonic() < deadline:
         try:
             import companion_transcript as transcript
@@ -426,6 +481,7 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
                     "session search reached its candidate or time bound"
                 )
             for row in records:
+                returned.add(str(row.source_message))
                 text = row.content
                 retired = (
                     row.source_session,
@@ -468,9 +524,25 @@ def search(c, query, limit=6, seconds=1.0, *, implicit=False, now=None):
             out["warnings"].append(
                 "session lookup unavailable or over time budget; use session_search for a broader search"
             )
-    # Hermes's session store gone, moved or unreadable: the conversation archive in the vault (companion_archive)
-    # still holds every message, so an explicit question about the past still finds what they said.
-    if not searched_sessions and not implicit and time.monotonic() < deadline:
+    # 3.55.0: an explicit question searches the whole conversation archive (both sides) through its full-text index.
+    # Hermes's session store keeps a year and can be pruned by hand; the archive keeps every message.
+    indexed = None
+    if not implicit and time.monotonic() < deadline:
+        indexed = _indexed_archive_hits(c, words, deadline, returned)
+        if indexed is not None:
+            candidates.extend(indexed)
+            if indexed and not searched_sessions:
+                out["warnings"].append(
+                    "searched the conversation archive in the vault instead of the session store"
+                )
+    # Without the index (no FTS5): when Hermes's session store is gone, moved or unreadable, the old scan of the
+    # archive still finds what they said.
+    if (
+        indexed is None
+        and not searched_sessions
+        and not implicit
+        and time.monotonic() < deadline
+    ):
         found = _archive_hits(c, words, deadline)
         if found:
             out["warnings"].append(

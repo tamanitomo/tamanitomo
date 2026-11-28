@@ -152,7 +152,21 @@ def update(c, now=None, limit=20000):
                 out["kept"] = kept
         except Exception:  # noqa: BLE001 - keeping media never stops the archive
             pass
+        _refresh_index(c)
         return out
+
+
+def _refresh_index(c):
+    """3.55.0: recall's full-text index of the archive follows each run (it only reads the index itself)."""
+    try:
+        import companion_archive_index
+
+        if companion_archive_index.available():
+            companion_archive_index.refresh(c)
+    except (
+        Exception
+    ):  # noqa: BLE001 - the index is a cache; the archive never fails for it
+        pass
 
 
 def _render_month(c, month, rows, tz):
@@ -254,6 +268,8 @@ def backfill(c, now=None, limit=500000):
             atomic_write(md, text)
             copied += len(new)
             months.append(month)
+        if copied:
+            _refresh_index(c)
         return {"copied": copied, "months": months}
 
 
