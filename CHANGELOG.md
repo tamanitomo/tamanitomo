@@ -1,3 +1,12 @@
+## 3.51.1 — What overflowed comes back into view (2026-11-27)
+
+- **A fact only the overflow archive holds is learned again.** When Hermes's USER.md fills up, its oldest entries move to
+  the overflow archive, which only recall reads; the companion's prompt never sees it. The facts ledger still treated
+  anything in that archive as already known and refused to store it, so one of the oldest, most basic facts (a
+  partner's name, the children, the pets) could fall out of view for good, and the companion would ask who someone
+  close is. Only USER.md counts as known now; a fact the archive alone holds is stored again when it comes up, and the
+  daily reflection is no longer told that archived entries are known.
+
 ## 3.51.0 — A look of their own for intimate photos (2026-11-27)
 
 - **An intimate route.** Beside one preset per category, a preset may be chosen for intimate renders (Settings,

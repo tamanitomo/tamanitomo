@@ -262,9 +262,12 @@ def record_fact(
 ):
     """Append one fact.
 
-    With `user_memory` (the Companion), a statement that Hermes's USER.md or its
-    overflow archive already says is not stored: that file is where Hermes keeps
-    what it knows about the human, and a second copy here would only drift.
+    With `user_memory` (the Companion), a statement that Hermes's USER.md already
+    says is not stored: that file is in every prompt, and a second copy here would
+    only drift. Its overflow archive is NOT in the prompt, so a statement only the
+    archive holds is stored again: that is how a fact that overflowed (often one of
+    the oldest and most basic, like a partner's name) comes back into view when it
+    comes up, instead of being lost to her for good.
 
     A statement that is an active fact said again (similarity of at least
     SAME_FACT, see similar_facts) is not written as a fact: its evidence is added
@@ -986,14 +989,16 @@ def _words(statement):
     }
 
 
-_USER_STORES = ("memories/USER.md", "memory-archive/USER-archive.md")
+_USER_STORES = ("memories/USER.md",)  # in every prompt
+_ARCHIVE_STORES = ("memory-archive/USER-archive.md",)  # overflow: only recall reads it
 _ARCHIVE_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
-def user_memory_entries(c):
-    """(file, entry) for every entry in Hermes's USER.md and its overflow archive."""
+def user_memory_entries(c, stores=_USER_STORES):
+    """(file, entry) for every entry in Hermes's USER.md (with `stores`, also others,
+    e.g. _USER_STORES + _ARCHIVE_STORES for its overflow archive)."""
     out = []
-    for rel in _USER_STORES:
+    for rel in stores:
         base = c.home if rel.startswith("memories") else c.soul_dir
         path = pathlib.Path(base) / rel
         try:
@@ -1015,7 +1020,8 @@ def _windows(entry):
 
 
 def known_in_user_memory(c, statement, cover=0.8):
-    """The USER.md entry that already says `statement`, or None.
+    """The USER.md entry that already says `statement`, or None. Only USER.md: the
+    overflow archive is out of view, so what only it says is not "known" to her.
 
     Matches within a sentence or two of an entry, since entries are paragraphs.
     As conservative as similar_facts: a negation, number, ordinal, name or symbol

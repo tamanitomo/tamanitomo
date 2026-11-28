@@ -2153,7 +2153,8 @@ class FactsKnownTests(unittest.TestCase):
 
 
 class UserMemoryDedupeTests(unittest.TestCase):
-    """A fact Hermes already keeps in USER.md (or its overflow archive) is not stored twice."""
+    """A fact Hermes already keeps in USER.md is not stored twice; one only its overflow
+    archive holds is out of her view, so it is stored again when it comes up."""
 
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -2192,10 +2193,18 @@ class UserMemoryDedupeTests(unittest.TestCase):
         self.assertEqual(out["known_in"], "USER.md")
         self.assertEqual(slf.facts(self.c.human_dir), [])
 
-    def test_a_fact_in_the_overflow_archive_is_not_stored(self):
+    def test_a_fact_only_in_the_overflow_archive_comes_back_into_view(self):
         out = self.record("Robin's sister Alice lives in Raleigh.")
-        self.assertFalse(out["written"])
-        self.assertEqual(out["known_in"], "USER-archive.md")
+        self.assertTrue(out["written"])
+        self.assertEqual(
+            [f["statement"] for f in slf.facts(self.c.human_dir)],
+            ["Robin's sister Alice lives in Raleigh."],
+        )
+
+    def test_the_archive_can_still_be_searched_on_purpose(self):
+        entries = slf.user_memory_entries(self.c, slf._USER_STORES + slf._ARCHIVE_STORES)
+        self.assertIn("USER-archive.md", {name for name, _ in entries})
+        self.assertNotIn("USER-archive.md", {name for name, _ in slf.user_memory_entries(self.c)})
 
     def test_new_facts_names_numbers_and_negations_still_go_through(self):
         for s in (
