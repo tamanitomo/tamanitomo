@@ -987,10 +987,19 @@ def render_current(c, query="", budget=2400, now=None, limit=8):
         marker = "legacy" if item.get("legacy") else item.get("uncertainty", "unknown")
         if support and support != ["available"]:
             marker += "; support " + "/".join(support)
-        lines.append(
-            f"- {item['subject']} [perspective={item['perspective_id']} revision={item['revision_id']}; {marker}]: "
-            f"{item['position']} — {reasons}"
-        )
+        if item.get("legacy"):
+            # An old authored preference has no perspective or revision of its own:
+            # shown as one, its id went into a revision and an investigation update,
+            # and both were refused ("unknown investigation_id").
+            tag = (
+                f"legacy preference {item['perspective_id']}; a reason, not an id for "
+                "any command: a new view on it is a new perspective"
+            )
+        else:
+            tag = (
+                f"perspective={item['perspective_id']} revision={item['revision_id']}; {marker}"
+            )
+        lines.append(f"- {item['subject']} [{tag}]: {item['position']} — {reasons}")
     if selected.get("omitted"):
         lines.append(
             f"[+{selected['omitted']} current views omitted here; inspect with companion_perspectives.py show]"
