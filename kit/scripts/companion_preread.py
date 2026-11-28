@@ -207,9 +207,14 @@ def preread(c, now=None, job=None):
     if job in LIGHT_JOBS:
         out.append(routine_brief(routine))
     else:
+        # The whole-day themes are chosen at the wind-down, which lists them with
+        # `life themes`; a chosen theme's anchors are already in the routine above.
+        # Five day scripts, every pulse, were most of this line's eight thousand
+        # characters.
+        shown = {k: v for k, v in routine.items() if k not in PREREAD_ROUTINE_SKIP}
         out.append(
             "[Routine anchors and interests — choose and record what happens; no automatic attendance]\n"
-            + json.dumps(routine, ensure_ascii=False)
+            + json.dumps(shown, ensure_ascii=False)
         )
     expected = commitments_block(c, now)
     if expected:
@@ -236,6 +241,8 @@ def preread(c, now=None, job=None):
 
 # Jobs that choose rather than record: what she wants to do, whether to write.
 LIGHT_JOBS = frozenset({"autonomy", "window"})
+# Left out of the routine a full pre-read carries (see preread).
+PREREAD_ROUTINE_SKIP = frozenset({"routines_catalog"})
 
 
 def routine_brief(routine):
@@ -558,6 +565,36 @@ def lately_line(c, now):
     )
 
 
+# A note on one of her interests is shown with the day she wrote it, and only for
+# a week: "not bought yet", written for one morning, steered three runs in a row
+# into looking up a book she already owned. A closed one is not continuing at all.
+NOTE_DAYS = 7
+INTERESTS_SHOWN = 5
+CLOSED_NOTE = ("closed", "finished", "done", "abandoned", "dropped", "let go")
+
+
+def interest_lines(added, now):
+    """Lines for her latest continuing interests: closed ones left out, a recent note
+    with its date, an old or undated one as the title alone."""
+    out = []
+    for idea in reversed(added or []):
+        note = " ".join(str(idea.get("note") or "").split())
+        if note.casefold().startswith(CLOSED_NOTE):
+            continue
+        line = f"- {idea.get('id', '')}: {idea.get('title', '')}"
+        try:
+            written = dt.date.fromisoformat(str(idea.get("noted_on") or "")[:10])
+        except ValueError:
+            written = None
+        age = (now.date() - written).days if written else None
+        if note and age is not None and 0 <= age < NOTE_DAYS:
+            line += f" — {note} (noted {written:%a %d %b})"
+        out.append(line)
+        if len(out) >= INTERESTS_SHOWN:
+            break
+    return list(reversed(out))
+
+
 def day_ideas(c, now):
     """A few things she could do today, rotated away from what she did lately.
 
@@ -583,7 +620,7 @@ def day_ideas(c, now):
         ).get("suggestions", [])
         people = [p for p in life.people_due(c.life, now.date(), 3) if p.get("due")]
         mine = life.own_people(c.life)
-        own = life.interests(c.life)["added"][-5:]
+        own = life.interests(c.life)["added"]
     except Exception:
         return ""
     try:
@@ -622,14 +659,10 @@ def day_ideas(c, now):
             f"- {idea['id']}: {idea['title']}"
             + (f" ({', '.join(str(b) for b in bits)})" if bits else "")
         )
+    own = interest_lines(own, now)
     if own:
-        lines.append(
-            "Your continuing interests — keep or revise a next step, not a new hobby every tick:"
-        )
-        for idea in own:
-            lines.append(
-                f"- {idea['id']}: {idea.get('title', '')} — {idea.get('note', '')}"
-            )
+        lines.append("Your continuing interests (a note shows the day you wrote it):")
+        lines += own
     if shopping:
         lines.append(shopping)
     if people:

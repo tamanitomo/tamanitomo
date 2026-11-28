@@ -421,3 +421,33 @@ class TestSomewhereToBe:
         text = companion_preread.commitments_block(companion, at(8))
         assert "Nothing in your week is a commitment yet" in text
         assert "add-commitment" in text
+
+
+class TestTheRoutineInAPreRead:
+    """The whole-day themes are the wind-down's to choose (`life themes`); sent with
+    every pulse they were most of the routine line."""
+
+    def test_a_pulse_does_not_carry_the_catalogue(self, companion):
+        import companion_preread
+
+        text = companion_preread.preread(companion, at(9), job="pulse")
+        assert "[Routine anchors and interests" in text
+        assert "routines_catalog" not in text and "beach-day" not in text
+        assert "breakfast" in text
+        assert "beach-day" in life.themes(companion.life)
+
+    def test_a_chosen_theme_still_shapes_the_day(self, companion):
+        import companion_preread
+
+        (companion.life / "tomorrow.json").write_text(
+            json.dumps(
+                {
+                    "date": at(9).date().isoformat(),
+                    "intent": "Sun",
+                    "theme": "beach-day",
+                }
+            ),
+            encoding="utf-8",
+        )
+        text = companion_preread.preread(companion, at(9), job="pulse")
+        assert "the beach" in text and "routines_catalog" not in text

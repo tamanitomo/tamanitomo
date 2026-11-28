@@ -642,6 +642,11 @@ def add_idea(root, idea):
             "setting": idea.get("setting", "local"),
             "hours": idea.get("hours", 2),
             "note": str(idea.get("note") or "")[:300],
+            # When the note was written: a note left for one morning read as a standing
+            # order for weeks, because nothing said how old it was (companion_preread).
+            **(
+                {"noted_on": str(idea["noted_on"])[:10]} if idea.get("noted_on") else {}
+            ),
             "hers": True,
         }
     )
@@ -1530,6 +1535,7 @@ def main():
                 "setting": a.setting,
                 "hours": a.hours,
                 "note": a.note,
+                "noted_on": now.date().isoformat() if a.note else "",
             },
         )
     elif a.cmd == "chose":
