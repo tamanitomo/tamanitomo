@@ -637,20 +637,15 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
 
     # Age is computed, never stored, so a companion created at 25 is 26 next
     # year rather than frozen at the number somebody typed once.
-    born = c.born_on()
-    if born:
-        # The companion's own date, not the caller's: a birthday belongs to the
-        # timezone she lives in, so an aware `now` from anywhere lands right.
-        today = now.astimezone(tz).date()
-        days = c.birthday_in(today)
-        line = f"[You are {c.current_age(today)}. Born {born.isoformat()}]"
-        if days == 0:
-            line = (
-                f"[It is your birthday. You are {c.current_age(today)} today. "
-                f"Whether {c.human} remembers is {c.h_poss()} business, not a thing to fish for]"
-            )
-        elif days is not None and days <= 3:
-            line = f'[Your birthday is in {days} day{"s" if days!=1 else ""}. You turn {c.current_age(today)+1}]'
+    # The companion's own date, not the caller's: a birthday belongs to the timezone
+    # she lives in, so an aware `now` from anywhere lands right (companion_story).
+    try:
+        import companion_story
+
+        line = companion_story.own_occasion(c, now.astimezone(tz), "chat")
+    except Exception:  # noqa: BLE001 -- a line, not the turn
+        line = ""
+    if line:
         parts.append((2, line))
 
     # Where this conversation is happening changes what is appropriate, and

@@ -26,6 +26,8 @@ HELPERS = [
     (preread, "interest_lines"),
     (companion_thread, "failed_reply_line"),
     (companion_life, "people_due"),
+    (companion_story, "own_occasion"),
+    (preread, "morning_line"),
 ]
 
 

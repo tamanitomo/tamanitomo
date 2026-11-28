@@ -132,6 +132,78 @@ def chat_parts(c, relationship_budget, compact=False, now=None):
     return parts, suppressed
 
 
+# Her birthday, as the days before it go: a fact from three weeks out in the runs that
+# choose what she does and whether she writes, and from two weeks an invitation to say
+# once, plainly, what she would like; on the day, every run and every turn knows. It
+# reached her only in chat, three days out, so as built she would have found out in a
+# conversation that week and lived the day itself as any other.
+OCCASION_SOON = 21
+OCCASION_SAY = 14
+OCCASION_JOBS = frozenset({"autonomy", "window"})
+
+
+def own_occasion(c, now, job=None):
+    """Her birthday line for this job ("chat" for a conversation), or ""."""
+    born = c.born_on()
+    if not born:
+        return ""
+    tz = now.tzinfo
+    try:
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(c.timezone) if c.timezone else tz
+    except Exception:  # noqa: BLE001
+        pass
+    today = now.astimezone(tz).date()
+    days = c.birthday_in(today)
+    age = c.current_age(today)
+    if days is None:
+        return ""
+    if days == 0:
+        return (
+            f"[It is your birthday. You are {age} today. "
+            f"Whether {c.human} remembers is {c.h_poss()} business, not a thing to fish for]"
+        )
+    if job == "chat":
+        if days <= 3:
+            return f'[Your birthday is in {days} day{"s" if days != 1 else ""}. You turn {age + 1}]'
+        return f"[You are {age}. Born {born.isoformat()}]"
+    if job not in OCCASION_JOBS or days > OCCASION_SOON:
+        return ""
+    import datetime as dt
+
+    day = today + dt.timedelta(days=days)
+    line = (
+        f'[Your birthday is in {days} day{"s" if days != 1 else ""}, on {day:%A} '
+        f"{day.day} {day:%B}. You turn {age + 1}."
+    )
+    if days <= OCCASION_SAY:
+        told = _mentioned_birthday(
+            c,
+            now,
+            dt.datetime.combine(day - dt.timedelta(days=OCCASION_SOON), dt.time(), tz),
+        )
+        line += (
+            f" You mentioned it to {c.human} on {told:%a %d %b}."
+            if told
+            else f" If there is something you want from the day, or from {c.human}, say it "
+            "once and plainly; that is not fishing."
+        )
+    return line + "]"
+
+
+def _mentioned_birthday(c, now, since):
+    """When she last said "birthday" to the human since `since`, or None."""
+    try:
+        import companion_loops
+
+        said, _ = companion_loops._her_words(c, since, now)
+    except Exception:  # noqa: BLE001
+        return None
+    when = [at for at, text in said if "birthday" in text.casefold()]
+    return max(when) if when else None
+
+
 HOME_MISSING = (
     "[Your home is not on record yet, so it can drift from one day to the next. Describe it "
     "once, in the next presence update you write: add "

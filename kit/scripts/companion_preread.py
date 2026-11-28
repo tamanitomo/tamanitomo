@@ -185,6 +185,12 @@ def preread(c, now=None, job=None):
     needs = needs_block(c, now)
     if needs:
         out.append(needs.rstrip())
+    try:
+        occasion = companion_story.own_occasion(c, now, job)
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        occasion = ""
+    if occasion:
+        out.append(occasion)
     # The morning job is built while she is still on record as asleep; it is the
     # one run where how the day of writing starts matters most.
     if not night.get("asleep") or job == "wake":
