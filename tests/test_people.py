@@ -152,3 +152,95 @@ class TestWhatIsGoingOnWithThem:
         for name in ("Ada", "Bo", "Cy"):
             life.add_person(alone.life, {"name": name})
         assert "few people of your own" not in preread.day_ideas(alone, NOW)
+
+
+class TestInTouch:
+    """Seeing someone is not the only contact: a call or messages count, and so does
+    hearing their news. A seed she has met is hers; one she never met is not a friend
+    she has lost touch with."""
+
+    def scene(self, c):
+        presence.update(
+            c,
+            {
+                "previous_id": None,
+                "outfit": ["jeans"],
+                "location": "the kitchen",
+                "activity": "making tea",
+                "mood": "fine",
+                "care": [],
+                "text": "Kettle on.",
+            },
+            NOW - dt.timedelta(minutes=30),
+        )
+
+    def test_a_call_is_contact(self, companion):
+        life.saw_people(companion.life, ["teo"], (NOW - dt.timedelta(days=30)).date())
+        assert "Teo [id=teo]" in preread.day_ideas(companion, NOW)
+        self.scene(companion)
+        presence.transition_scene(
+            companion,
+            "on the phone",
+            "Teo rang about the gig",
+            "Twenty minutes of band gossip.",
+            spoke_to=["Teo"],
+            now=NOW,
+        )
+        people = {p["id"]: p for p in life.people_due(companion.life, NOW.date(), 0)}
+        assert people["teo"]["last_contact"] == "2026-10-20"
+        assert not people["teo"]["due"] and people["teo"]["days_since"] == 30
+        assert "Teo [id=teo]" not in preread.day_ideas(companion, NOW)
+        # An event, not part of the scene: the next record does not carry it.
+        nxt = presence._carried_record(companion, NOW + dt.timedelta(minutes=15))
+        assert "spoke_to" not in nxt
+
+    def test_spoke_to_on_the_command_line(self, companion):
+        import subprocess
+
+        self.scene(companion)
+        out = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "kit/scripts/companion_presence.py"),
+                "--home",
+                str(companion.home),
+                "continue",
+                "--text",
+                "Still on the phone.",
+                "--spoke-to",
+                "ines",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        assert out.returncode == 0, out.stderr
+        assert (
+            "ines"
+            in json.loads((companion.life / life.CAST_FILE).read_text())["last_contact"]
+        )
+
+    def test_hearing_their_news_is_contact(self, companion):
+        life.saw_people(companion.life, ["ines"], (NOW - dt.timedelta(days=40)).date())
+        life.add_news(companion.life, "ines", "Called: the stall moved", "2026-10-18")
+        people = {p["id"]: p for p in life.people_due(companion.life, NOW.date(), 0)}
+        assert not people["ines"]["due"] and people["ines"]["days_since_contact"] == 2
+
+    def test_a_seed_she_has_met_is_hers(self, tmp_path):
+        alone = make(tmp_path, "solo", friends=FRIENDS[:1])
+        seeds = [p for p in life.cast(alone.life) if not p.get("own")]
+        life.add_person(alone.life, {"name": "Marguerite"})
+        assert life.own_people(alone.life) == 2
+        life.saw_people(alone.life, [seeds[0]["id"]], NOW.date())
+        assert life.own_people(alone.life) == 3
+        # Three of her own: strangers are no longer offered.
+        assert all(p.get("own") for p in life.cast(alone.life))
+
+    def test_a_stranger_is_not_someone_she_lost_touch_with(self, tmp_path):
+        alone = make(tmp_path, "solo")
+        seeds = [p for p in life.cast(alone.life) if not p.get("own")]
+        due = life.people_due(alone.life, NOW.date(), 0)
+        assert not any(p["due"] for p in due if p["id"] in {s["id"] for s in seeds})
+        text = preread.day_ideas(alone, NOW)
+        assert "not been in touch with in a while" not in text
+        assert "Someone you could get to know" in text

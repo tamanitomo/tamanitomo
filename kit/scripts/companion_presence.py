@@ -868,6 +868,9 @@ def update(c, data, now=None, dry_run=False):
         with_ids = companion_life.company(c.life, data, parent, state["location"])
         if with_ids:
             state["with"] = with_ids
+        # Who she talked to without being with them (a call, messages): contact, kept
+        # in her cast as it happens, never carried into the next record.
+        spoke_ids = companion_life.contacted(c.life, data)
         legacy_retry = (
             previous
             and previous["id"] == ident
@@ -966,6 +969,10 @@ def update(c, data, now=None, dry_run=False):
         if with_ids:
             companion_life.saw_people(
                 c.life, with_ids, now.astimezone(ZoneInfo(c.timezone)).date()
+            )
+        if spoke_ids:
+            companion_life.spoke_to(
+                c.life, spoke_ids, now.astimezone(ZoneInfo(c.timezone)).date()
             )
         result = record(
             c.life,
@@ -1146,6 +1153,7 @@ def continue_scene(
     decision="",
     reason="",
     feeds=None,
+    spoke_to=None,
 ):
     """Nothing has changed: the same scene, one short continuation.
 
@@ -1163,6 +1171,8 @@ def continue_scene(
         rec["delay_reason"] = delay_reason
     if feeds:
         rec["feeds"] = list(feeds)
+    if spoke_to:
+        rec["spoke_to"] = list(spoke_to)
     rec.update({"text": text_, "activity_change": "continue"})
     choice = _routine_choice(c, now, rec, anchor, decision, reason)
     if choice:
@@ -1289,6 +1299,7 @@ def transition_scene(
     new_place=None,
     with_=None,
     feeds=None,
+    spoke_to=None,
 ):
     """A real change. Only what changed is named; `update` still applies every rule."""
     now = now or dt.datetime.now(ZoneInfo(c.timezone))
@@ -1337,6 +1348,8 @@ def transition_scene(
     if feeds:
         # What this hour gave her, checked by `update` exactly as in a written record.
         rec["feeds"] = list(feeds)
+    if spoke_to:
+        rec["spoke_to"] = list(spoke_to)
     if outfit is not None:
         rec["outfit"] = outfit
     if mood:
@@ -1520,6 +1533,12 @@ def _feeds_arg(values):
     return [x.strip() for v in values or () for x in str(v).split(",") if x.strip()]
 
 
+SPOKE_HELP = (
+    "who you talked to by phone or messages without being with them: ids or names, "
+    "comma-separated or repeated"
+)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=pathlib.Path)
@@ -1554,6 +1573,7 @@ def main():
         default=None,
         help="what this gave you: energy, social or fun (comma-separated or repeated)",
     )
+    ct.add_argument("--spoke-to", dest="spoke_to", action="append", help=SPOKE_HELP)
     tr = sub.add_parser(
         "transition",
         help="a real change; name only what changed, code fills the rest",
@@ -1599,6 +1619,7 @@ def main():
         default=None,
         help="what this gave you: energy, social or fun (comma-separated or repeated)",
     )
+    tr.add_argument("--spoke-to", dest="spoke_to", action="append", help=SPOKE_HELP)
     pm = sub.add_parser(
         "promise",
         help="something you said you will do later, kept in your day until it is due",
@@ -1649,6 +1670,7 @@ def main():
             decision=args.decision,
             reason=args.reason,
             feeds=_feeds_arg(args.feeds),
+            spoke_to=_feeds_arg(args.spoke_to),
         )
     elif args.action == "transition":
         out = transition_scene(
@@ -1681,6 +1703,7 @@ def main():
                 else [x.strip() for x in args.with_.split(",") if x.strip()]
             ),
             feeds=_feeds_arg(args.feeds),
+            spoke_to=_feeds_arg(args.spoke_to),
         )
     else:
         data = json.loads(args.file.read_text(encoding="utf-8"))

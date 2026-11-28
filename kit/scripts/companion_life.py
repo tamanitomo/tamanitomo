@@ -242,25 +242,35 @@ def cast(root):
     root = pathlib.Path(root)
     own = _cast_file(root)
     seen = own["last_seen"]
+    spoke = own["last_contact"]
     news = own.get("news") if isinstance(own.get("news"), dict) else {}
     removed = set(own["removed"])
     people = {x["id"]: x for x in _routine_cast(root)}
     for row in own["added"]:
         if isinstance(row, dict) and row.get("id"):
             people[row["id"]] = {**row, "hers": True, "own": True}
-    mine = [i for i in people if i not in removed]
     seeds = [
         x for x in _seed_cast().get("cast", []) if isinstance(x, dict) and x.get("id")
     ]
+    # A seeded person she has spent time with, or talked to, is someone she knows
+    # now: hers, and counted among her own, so strangers stop being offered.
+    met = {
+        x["id"]
+        for x in seeds
+        if x["id"] not in people and (seen.get(x["id"]) or spoke.get(x["id"]))
+    }
+    mine = [i for i in [*people, *met] if i not in removed]
     offered = _offered_seeds(root, seeds) if len(mine) < OWN_ENOUGH else []
     for x in seeds:
-        if x["id"] not in people and (x in offered or seen.get(x["id"])):
-            people[x["id"]] = dict(x)
+        if x["id"] not in people and (x in offered or x["id"] in met):
+            people[x["id"]] = {**x, **({"own": True} if x["id"] in met else {})}
     out = []
     for ident, person in people.items():
         if ident in removed:
             continue
         person["last_seen"] = seen.get(ident)
+        if spoke.get(ident):
+            person["last_contact"] = spoke[ident]
         latest = (news.get(ident) or [None])[-1]
         if isinstance(latest, dict):
             person["news"] = latest
@@ -306,6 +316,36 @@ def saw_people(root, ids, day):
         data["last_seen"][ident] = day
     _write_cast(root, data)
     return changed
+
+
+def spoke_to(root, ids, day):
+    """Record that she talked to these people on `day` without seeing them: a call,
+    messages. Contact, so a friend she rang last week is not someone she has not
+    been in touch with for six; writes only on change."""
+    day = day.isoformat() if hasattr(day, "isoformat") else str(day)
+    data = _cast_file(root)
+    changed = [i for i in ids if data["last_contact"].get(i) != day]
+    if not changed:
+        return []
+    for ident in changed:
+        data["last_contact"][ident] = day
+    _write_cast(root, data)
+    return changed
+
+
+def contacted(root, data):
+    """Who a presence record says she talked to without being with them, as ids
+    (`spoke_to`, by id or name). An event, not part of the scene: never carried."""
+    names = data.get("spoke_to")
+    if names in (None, "", []):
+        return []
+    if not isinstance(names, list) or len(names) > MAX_WITH:
+        raise ValueError(
+            f"spoke_to lists the people you talked to, by id or name (at most {MAX_WITH})"
+        )
+    if any(not isinstance(n, str) for n in names):
+        raise ValueError("spoke_to lists people by id or name, as text")
+    return find_people(root, names)
 
 
 def add_news(root, ident, text, day):
@@ -364,6 +404,8 @@ def _cast_file(root):
     data.setdefault("added", [])
     data.setdefault("removed", [])
     data.setdefault("last_seen", {})
+    if not isinstance(data.get("last_contact"), dict):
+        data["last_contact"] = {}
     return data
 
 
@@ -427,21 +469,50 @@ def people_due(root, day=None, count=3):
     if isinstance(day, str):
         day = dt.date.fromisoformat(day)
     spacing = {"weekly": 7, "fortnightly": 14, "monthly": 30}
+
+    def ago(value):
+        try:
+            return (day - dt.date.fromisoformat(str(value)[:10])).days
+        except ValueError:
+            return None
+
     rows = []
     for person in cast(root):
         want = spacing.get(person.get("cadence", "fortnightly"), 14)
         seen = person.get("last_seen")
-        if seen:
-            try:
-                gap = (day - dt.date.fromisoformat(seen)).days
-            except ValueError:
-                gap = want * 2
+        since_seen = ago(seen) if seen else None
+        # In touch is seeing them, talking to them, or hearing their news.
+        heard = [
+            ago(x)
+            for x in (
+                seen,
+                person.get("last_contact"),
+                (person.get("news") or {}).get("on"),
+            )
+            if x
+        ]
+        heard = [g for g in heard if g is not None]
+        if heard:
+            gap = min(heard)
+        elif person.get("own"):
+            gap = want * 2  # hers but never seen: as available as someone long overdue
         else:
-            gap = want * 2  # never seen: as available as someone long overdue
+            # A seeded stranger she has never met is not someone she has lost touch with.
+            rows.append(
+                {
+                    **person,
+                    "days_since": None,
+                    "due": False,
+                    "unmet": True,
+                    "overdue_by": 0,
+                }
+            )
+            continue
         rows.append(
             {
                 **person,
-                "days_since": None if not seen else gap,
+                "days_since": since_seen,
+                **({"days_since_contact": gap} if heard and gap != since_seen else {}),
                 "due": gap >= want,
                 "overdue_by": max(0, gap - want),
             }
@@ -452,7 +523,8 @@ def people_due(root, day=None, count=3):
     # before seeded ones when it is close.
     def pressing(row):
         want = spacing.get(row.get("cadence", "fortnightly"), 14)
-        gap = row["days_since"] if row["days_since"] is not None else want * 2
+        gap = row.get("days_since_contact", row["days_since"])
+        gap = gap if gap is not None else (0 if row.get("unmet") else want * 2)
         return -round(min(3.0, gap / want), 1), not row.get("own"), row["name"]
 
     rows.sort(key=pressing)

@@ -618,7 +618,9 @@ def day_ideas(c, now):
             now,
             season=sensors.season_for(c, now),
         ).get("suggestions", [])
-        people = [p for p in life.people_due(c.life, now.date(), 3) if p.get("due")]
+        everyone = life.people_due(c.life, now.date(), 0)
+        people = [p for p in everyone if p.get("due")][:3]
+        unmet = [p for p in everyone if p.get("unmet")][:2]
         mine = life.own_people(c.life)
         own = life.interests(c.life)["added"]
     except Exception:
@@ -666,21 +668,34 @@ def day_ideas(c, now):
     if shopping:
         lines.append(shopping)
     if people:
-        lines.append("People you have not seen in a while:")
+        lines.append("People you have not been in touch with in a while:")
         for p in people:
             seen = p.get("days_since")
+            spoke = p.get("days_since_contact")
             news = p.get("news") or {}
             lines.append(
                 f"- {p.get('name', 'someone')} [id={p.get('id', '')}]"
                 + (f" ({p['relation'][:80]})" if p.get("relation") else "")
                 + (f", last seen {seen} days ago" if seen is not None else "")
+                + (f", in touch {spoke} days ago" if spoke is not None else "")
                 + (f"; last you heard ({news['on']}): {news['text']}" if news else "")
             )
         lines.append(
             'When you spend time with someone, say so in that presence update: "with": '
-            '["<id>"] (that is what records seeing them). What is going on in their own '
-            f'life is noted with `{cmd} news --person <id> --text "..."`, so the next '
-            "meeting picks up from it."
+            '["<id>"] (that is what records seeing them); a call or messages with them is '
+            '`--spoke-to <id>` on `transition` or `continue` ("spoke_to": ["<id>"] in a '
+            "written record). What is going on in their own life is noted with "
+            f'`{cmd} news --person <id> --text "..."`, so the next meeting picks up from it.'
+        )
+    if unmet and mine < life.OWN_ENOUGH:
+        lines.append(
+            "Someone you could get to know, if you cross paths: "
+            + "; ".join(
+                f"{p.get('name', 'someone')} [id={p.get('id', '')}]"
+                + (f" ({p['relation'][:60]})" if p.get("relation") else "")
+                for p in unmet
+            )
+            + "."
         )
     if mine < life.OWN_ENOUGH:
         lines.append(
