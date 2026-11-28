@@ -10,6 +10,7 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 from unittest.mock import patch
 import zipfile
 
@@ -547,6 +548,52 @@ class RecoveryTests(unittest.TestCase):
         status = client.get("/api/backup/status").json()
         self.assertTrue(status["verified_at"])
         self.assertFalse(status["credentials_included"])
+
+    def test_rebuildable_hermes_folders_stay_out_but_her_own_are_kept(self):
+        """3.60.0: Hermes's installs, tools, caches, logs and backups are rebuilt or regenerated, not who she is; a
+        folder of the same name inside one of her skills is hers and goes with her."""
+        for name in ("installs/x.bin", "tools/bin/rg", "cache/images/i.jpg", "logs/agent.log", "backups/old.tar",
+                     "image_cache/i.png", "audio_cache/a.ogg"):  # fmt: skip
+            path = self.c.home / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"x" * 10)
+        skill = self.c.home / "skills" / "porch-swing" / "tools" / "helper.py"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("print('hers')\n", encoding="utf-8")
+        manifest = self.export()
+        for name in (
+            "installs",
+            "tools",
+            "cache",
+            "logs",
+            "backups",
+            "image_cache",
+            "audio_cache",
+        ):
+            self.assertIn(f"home/{name}/", manifest["excluded"])
+        with zipfile.ZipFile(self.archive) as archive:
+            names = archive.namelist()
+        self.assertFalse(
+            [
+                n
+                for n in names
+                if n.startswith(("home/installs/", "home/cache/", "home/logs/"))
+            ]
+        )
+        self.assertTrue(
+            any(n.endswith("home/skills/porch-swing/tools/helper.py") for n in names)
+        )
+
+    def test_it_stages_beside_the_bundle_not_in_the_system_temp_folder(self):
+        """3.60.0: the system temp folder can be a RAM disk; a companion's whole vault and conversation store staged
+        there could fill memory. The bundle is staged beside where it is written."""
+        with mock.patch.object(tempfile, "tempdir", str(self.base / "no-such-temp")):
+            self.export()
+        self.assertTrue(self.archive.is_file())
+
+    def test_a_long_life_fits_in_a_bundle(self):
+        """3.60.0: 2 GB was less than one companion's vault and conversation store after six months."""
+        self.assertGreaterEqual(backup.MAX_BYTES, 64_000_000_000)
 
 
 class WindowsPathRebaseTests(unittest.TestCase):

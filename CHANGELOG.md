@@ -1,3 +1,12 @@
+## 3.60.0 — A recovery bundle for a long life (2026-11-27)
+
+- **The recovery bundle fits a companion's whole life.** It was capped at 2 GB, less than one companion's vault and
+  conversation store after six months; the cap is now 64 GB (ZIP64), still refusing an absurd bundle on the way back.
+- **It is staged beside the bundle, not in the system temp folder**, which can be a RAM disk: a whole vault and
+  conversation store staged there could fill memory.
+- **Hermes's rebuildable folders stay out** (its installs, tools, caches, logs, backups, checkpoints and sandboxes, at
+  the top of its home); a folder of the same name inside one of her skills is hers and goes with her.
+
 ## 3.59.0 — A loop that runs but writes nothing (2026-11-27)
 
 - **A whole day without a model confirming the present is a health problem, whatever the loops report.** When the

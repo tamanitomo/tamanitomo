@@ -24,7 +24,9 @@ from companion_platform import atomic_write, file_lock
 
 FORMAT = "tamanitomo-companion"
 VERSION = 1
-MAX_BYTES = 2_000_000_000
+# 3.60.0: 2 GB was less than one companion's vault and conversation store after six months (ZIP64 has no such limit);
+# the cap still refuses an absurd bundle on the way back in.
+MAX_BYTES = 64_000_000_000
 MAX_FILES = 100_000
 SKIP_DIRS = {
     "__pycache__",
@@ -36,6 +38,24 @@ SKIP_DIRS = {
     "profiles-removed",
     ".tamanitomo-app",
     ".companion-app",
+}
+# 3.60.0: Hermes's own folders at the top of its home that are rebuilt or regenerated, not who she is (a folder of the
+# same name inside one of her skills is hers and goes with her).
+HOME_SKIP_DIRS = {
+    "installs",
+    "tools",
+    "cache",
+    "image_cache",
+    "audio_cache",
+    "document_cache",
+    "logs",
+    "backups",
+    "backup-staging",
+    "checkpoints",
+    "sandboxes",
+    "tmp",
+    "mcp-node",
+    "lsp",
 }
 CREDENTIAL_FILES = {
     ".env",
@@ -334,7 +354,10 @@ def export(c, destination, *, include_credentials=False):
         "note": "Includes the entire shared vault. Credentials omitted by default; notes and conversation history can still contain sensitive information.",
     }
     total = 0
-    with tempfile.TemporaryDirectory(prefix="tamanitomo-backup-") as temporary:
+    # 3.60.0: staged beside the bundle, never in the system temp folder (a RAM disk on some systems).
+    with tempfile.TemporaryDirectory(
+        prefix=".tamanitomo-backup-", dir=destination.parent
+    ) as temporary:
         stage = Path(temporary)
 
         def add(source, name, ancestors=()):
@@ -372,7 +395,9 @@ def export(c, destination, *, include_credentials=False):
                         f"Directory link cycle cannot be preserved: {name}"
                     )
                 for child in sorted(source.iterdir()):
-                    if name.startswith("home/") and child.name in SKIP_DIRS:
+                    if (name.startswith("home/") and child.name in SKIP_DIRS) or (
+                        name == "home" and child.name in HOME_SKIP_DIRS
+                    ):
                         manifest["excluded"].append(name + "/" + child.name + "/")
                         continue
                     if child.name.endswith(
@@ -386,7 +411,7 @@ def export(c, destination, *, include_credentials=False):
             size = source.stat().st_size
             if total + size > MAX_BYTES or len(manifest["files"]) >= MAX_FILES:
                 raise ValueError(
-                    "Recovery bundles are limited to 2 GB and 100,000 files"
+                    f"Recovery bundles are limited to {MAX_BYTES // 1_000_000_000} GB and {MAX_FILES:,} files"
                 )
             target = stage / name
             _snapshot(
@@ -448,8 +473,14 @@ def export(c, destination, *, include_credentials=False):
                     if path.is_symlink():
                         add(path, relative)
                         dirs.remove(name)
-                    elif (label == "home" and name in SKIP_DIRS) or (
-                        label == "home" and path.resolve() == sources["vault"]
+                    elif (
+                        (label == "home" and name in SKIP_DIRS)
+                        or (
+                            label == "home"
+                            and directory == root
+                            and name in HOME_SKIP_DIRS
+                        )
+                        or (label == "home" and path.resolve() == sources["vault"])
                     ):
                         manifest["excluded"].append(relative + "/")
                         dirs.remove(name)
