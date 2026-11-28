@@ -218,21 +218,48 @@ LABELS = {
 }
 
 
+# How much of each rule the list carries, widest first: (the newest few, the rest). The
+# list was rendered oldest first and cut at its limit, so the rules he gave most
+# recently were the ones that never reached her: a chat turn saw 28 of 43 and a
+# scheduled run only the oldest one.
+STANDING_CAPS = ((400, 400), (240, 160), (200, 100), (160, 70), (120, 50))
+STANDING_NEWEST = 5
+
+
+def _cut(value, limit):
+    value = " ".join(str(value or "").split())
+    if len(value) <= limit:
+        return value
+    return value[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(",;:—- ") + "…"
+
+
 def render_standing(c, limit=2000):
-    rows = standing(c)
+    """His standing rules, newest first. Each is shortened before any is left out;
+    when even the shortest forms do not fit, the newest are kept and the rest are
+    counted, never dropped silently."""
+    rows = list(reversed(standing(c)))
     if not rows:
         return ""
-    lines = [
-        f'{r["instruction"]}' + (f" ({r['scope']})" if r.get("scope") else "")
-        for r in rows
-    ]
-    out = "\n".join("- " + line for line in lines)
-    return (
-        out
-        if len(out) <= limit
-        else out[:limit].rsplit("\n", 1)[0]
-        + f"\n[+{len(rows)} in total — companion_notes.py standing]"
-    )
+
+    def line(r, cap):
+        scope = f" ({_cut(r['scope'], 40)})" if r.get("scope") else ""
+        return "- " + _cut(r["instruction"], cap) + scope
+
+    for newest, rest in STANDING_CAPS:
+        out = "\n".join(
+            line(r, newest if i < STANDING_NEWEST else rest) for i, r in enumerate(rows)
+        )
+        if len(out) <= limit:
+            return out
+    newest, rest = STANDING_CAPS[-1]
+    lines = []
+    for i, r in enumerate(rows):
+        more = f"\n[+{len(rows) - i} more, older — companion_notes.py standing]"
+        candidate = line(r, newest if i < STANDING_NEWEST else rest)
+        if len("\n".join([*lines, candidate])) + len(more) > limit and lines:
+            return "\n".join(lines) + more
+        lines.append(candidate)
+    return "\n".join(lines)
 
 
 def render_relationship(c, limit=2000, *, query="", now=None):
