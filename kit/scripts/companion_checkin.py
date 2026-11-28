@@ -210,6 +210,15 @@ def preread(c, now=None):
             + ".]"
         )
         out.extend(kept)
+        try:
+            import companion_notes
+
+            phrases = companion_notes.phrases_line(c, now)
+        except Exception:  # noqa: BLE001 -- a line, never the run
+            phrases = ""
+        if phrases:
+            out.append("")
+            out.append(phrases)
     try:
         import companion_asks
 
