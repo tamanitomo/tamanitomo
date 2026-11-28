@@ -517,7 +517,13 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
     extra = (payload or {}).get("extra") if isinstance(payload, dict) else {}
     extra = extra if isinstance(extra, dict) else {}
     # Sized for the model that will read it: the same tokens hold fewer characters on Claude.
-    b = c.budgets(scale=cc.budget_scale(extra.get("model")))
+    # A conversation gets the whole of her (3.52.0); a scheduled run keeps the smaller cap.
+    _platform = str(extra.get("platform") or "")
+    in_conversation = bool(_platform) and _platform != "cron"
+    b = c.budgets(
+        scale=cc.budget_scale(extra.get("model")),
+        in_conversation=in_conversation,
+    )
     msg = extra.get("user_message", "") if isinstance(extra, dict) else ""
     if not isinstance(msg, str):
         msg = ""
@@ -728,7 +734,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             if companion_lifestyle.enabled(c):
                 parts.append(
                     (
-                        10,
+                        3,
                         "[Clothing care rules: brush teeth before fresh clothes; shower before pajamas; removed clothes need laundry. "
                         "Use care_actions and wardrobe_additions in presence updates. Before changing, read companion_presence.py show and "
                         + str(c.life / "PRESENCE.md")
@@ -991,7 +997,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
         if me["human_profile"] and b["facts"]:
             parts.append(
                 (
-                    6,
+                    9,
                     f"[What {c.agent} knows about {c.human} — {n['facts']} recorded facts, all kept; "
                     f"correct them if wrong, do not extend them by guessing]\n"
                     + me["human_profile"],
@@ -1060,7 +1066,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             if shared:
                 parts.append(
                     (
-                        5,
+                        8,
                         "[What has actually happened between you — use it the way a person "
                         "uses a shared history, in passing, not as a list to recite]\n"
                         + shared,
@@ -1234,7 +1240,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
         if story:
             parts.append(
                 (
-                    6,
+                    8,
                     "[Your story together so far, in your own words. Each month's chapter is in "
                     f"{companion_chapters.folder(c)}; open one when they ask about a time]\n"
                     + story,
@@ -1318,7 +1324,7 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
                 memories = read(memory_file, 900).strip()
                 if memories:
                     parts.append(
-                        (3, "[" + memories.replace("On this day:", "On this day]", 1))
+                        (7, "[" + memories.replace("On this day:", "On this day]", 1))
                     )
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -1368,6 +1374,15 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
                 watching = ""
         if watching and (b["ambient"] or watching_together):
             parts.append((4, f"[What {c.human} is watching]\n" + watching))
+    # Pinned senses (ambient_pinned): a few short lines that matter in the moment (what the
+    # human wears, their heart rate) are kept whatever the budget (priority 0 is never dropped;
+    # at most 4 x 400 characters), so a full context never drops them with the rest of the
+    # ambient section (3.52.0).
+    pinned = [n for n in (getattr(c, "ambient_pinned", None) or []) if n]
+    for name in pinned:
+        line = read(c.soul_dir / "ambient" / f"{name}.md", 400).strip()
+        if line:
+            parts.append((0, f"[{name} now]\n{line}"))
     if b["ambient"]:
         amb = []
         for p in (
@@ -1375,6 +1390,8 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             if (c.soul_dir / "ambient").is_dir()
             else []
         ):
+            if p.stem in pinned:
+                continue
             if p.stem in (
                 "viewing",
                 "scene",
@@ -1389,8 +1406,16 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
             if t:
                 amb.append(f"{p.stem}: {t}")
         if amb:
+            # In a conversation the senses are real life, kept whole and never dropped (3.52.0).
             parts.append(
-                (1, "[Ambient context]\n" + clip("\n".join(amb), b["ambient"]))
+                (
+                    0 if in_conversation else 1,
+                    "[Ambient context]\n"
+                    + clip(
+                        "\n".join(amb),
+                        max(b["ambient"], 6000) if in_conversation else b["ambient"],
+                    ),
+                )
             )
     elif (c.soul_dir / "ambient").is_dir() and any(
         (c.soul_dir / "ambient").glob("*.md")
@@ -1445,6 +1470,29 @@ def build(c, payload=None, now=None, maintenance_notice="", seen=None, sent=None
         tail += "\n" + " ".join(
             part for part in (photo, undressed_photos(c, closeness), now_line) if part
         )
+    # Real life first (3.52.0, the owner: "realism ... brought through all the time and THEN all
+    # the other stuff"): where the human is, the weather, music, their heart and steps, their
+    # sleep, comings and goings, what they are watching. They come right after the clock and the
+    # rules in every turn; in a conversation they are also never dropped.
+    real_labels = (
+        "[Ambient context]",
+        "[Their day in motion]",
+        "[Their sleep]",
+        "[Around them]",
+        "[Comings and goings]",
+        "[Their word]",
+        "[Time together]",
+        f"[{c.human}'s day out]",
+        f"[What {c.human} is watching]",
+    ) + tuple(f"[{n} now]" for n in pinned)
+    real = [
+        (0 if in_conversation else pr, t)
+        for pr, t in parts
+        if t.startswith(real_labels)
+    ]
+    if real:
+        rest = [(pr, t) for pr, t in parts if not t.startswith(real_labels)]
+        parts = rest[:2] + real + rest[2:]  # after [Current time] and the rules
     allowance = max(0, b["total"] - len(tail) - 2)
     kept = list(parts)
     dropped = []

@@ -1,3 +1,19 @@
+## 3.52.0 — All of her, and real life first (2026-11-27)
+
+- **A conversation carries all of her.** A conversation's snapshot is sent once and re-read from the cache, so it now
+  gets a budget sized to the window (up to 80,000 characters for the sections, besides the facts reserve), about two
+  and a half times what a scheduled run gets, which keeps the old cap. Before, whole sections (on this day, the moments
+  between you, places, storylines) were dropped from almost every turn to fit 9,000 characters.
+- **Real life first.** The senses (where they are, the weather, music, the wearable with their heart rate, steps,
+  sleep, comings and goings, what they're watching) come right after the clock and the rules in every turn, and in a
+  conversation they are never dropped.
+- **Pinned senses.** `ambient_pinned` names ambient files (up to four) that get a short slot of their own, kept
+  whatever the budget: a wearable's line with the heart rate, say, which used to go first with the ambient section.
+- **Memory outranks chores.** If a turn still has to drop something, what the companion knows about the human, the
+  moments between them, their story and on-this-day now outrank the clothing-care rules, which went from the top
+  priority to near the bottom (they stay one lookup away).
+- `companion repair` and the doctor size Hermes's hook-output limit to the larger conversation snapshot.
+
 ## 3.51.2 — Someone close stays in view longest (2026-11-27)
 
 - **The memory trimmer keeps the people closest longest.** When Hermes's USER.md fills up, the trimmer already kept

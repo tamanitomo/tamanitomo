@@ -122,6 +122,13 @@ HERMES_CONTEXT_FILE_CEILING = 500_000
 INJECTION_FRACTION = 0.03
 INJECTION_MIN = 1_200
 INJECTION_MAX = 9_000
+# A conversation is different (3.52.0): its snapshot is sent once, on the first turn, and later
+# turns re-read it from the cache and add only what changed, so it may carry everything the
+# window comfortably holds. Tamanitomo means "friend's soul": in a conversation she should have
+# all of herself, not the 9,000 characters a scheduled run gets. Scheduled runs keep the cap
+# above (each is one turn, sent whole every time).
+CONVERSATION_INJECTION_FRACTION = 0.08
+CONVERSATION_INJECTION_MAX = 80_000
 # What is known about the human is the point of the product, so it does not compete with
 # the other sections for their share: it gets a reserve of its own on top of the cap, sized
 # from the window (2% of it, in characters, up to 60,000). A 9,000-character cap once left
@@ -210,8 +217,14 @@ def soul_cap(context_tokens: int) -> int:
     )
 
 
-def injection_cap(context_tokens: int) -> int:
-    """Chars the per-turn continuity injection may occupy."""
+def injection_cap(context_tokens: int, conversation: bool = False) -> int:
+    """Chars the per-turn continuity injection may occupy (a conversation's is larger)."""
+    if conversation:
+        return _clamp(
+            context_tokens * HERMES_CHARS_PER_TOKEN * CONVERSATION_INJECTION_FRACTION,
+            INJECTION_MIN,
+            CONVERSATION_INJECTION_MAX,
+        )
     return _clamp(
         context_tokens * HERMES_CHARS_PER_TOKEN * INJECTION_FRACTION,
         INJECTION_MIN,
@@ -456,6 +469,10 @@ class Companion:
     watchalong_reach: list = dataclasses.field(
         default_factory=lambda: ["last", "watch"]
     )
+    # Ambient sense files (their names without .md, e.g. a wearable's state with the human's
+    # heart rate) that get a short slot of their own in every turn's context instead of a share
+    # of the ambient section, which is the first thing dropped when the context is full.
+    ambient_pinned: list = dataclasses.field(default_factory=list)
     watchalong_scope: str = "anything"
     # While she follows along she keeps the story, a short note every two minutes on her
     # background model. watchalong_sight adds a few frames of each stretch to its note (keyframes
@@ -600,6 +617,18 @@ class Companion:
         ):
             raise ValueError(
                 "watchalong_reach must list last, watch, wearable, telegram or screen, each once"
+            )
+        pinned = self.ambient_pinned
+        if (
+            not isinstance(pinned, list)
+            or len(pinned) > 4
+            or any(
+                not isinstance(n, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", n)
+                for n in pinned
+            )
+        ):
+            raise ValueError(
+                "ambient_pinned must list up to 4 ambient file names (letters, digits, - or _)"
             )
         if self.watchalong_scope not in ("anything", "together"):
             raise ValueError('watchalong_scope must be "anything" or "together"')
@@ -1028,6 +1057,15 @@ class Companion:
         )
 
     @property
+    def conversation_injection_cap(self) -> int:
+        """injection_cap for a conversation turn (the largest the hook ever writes)."""
+        return (
+            injection_cap(self.context_tokens, conversation=True)
+            + facts_reserve(self.context_tokens)
+            + self.conversation_cap
+        )
+
+    @property
     def conversation_cap(self) -> int:
         """Chars for recent messages from the human's other conversations."""
         if not self.conversation_handoff:
@@ -1039,7 +1077,7 @@ class Companion:
         """Small windows get a condensed rules block instead of losing sections."""
         return self.tier in ("tiny", "small")
 
-    def budgets(self, scale: float = 1.0) -> dict:
+    def budgets(self, scale: float = 1.0, in_conversation: bool = False) -> dict:
         """Chars per injected section, scaled to the window. Rules and the lookup
         tail are reserved first and never sacrificed. On a small window whole
         sections are dropped (set to 0) in reverse priority order, because a
@@ -1051,7 +1089,10 @@ class Companion:
         tail = 260 if self.compact else 620
         reserve = int(facts_reserve(self.context_tokens) * scale)
         conversation = int(self.conversation_cap * scale)
-        total = int(self.injection_cap * scale)
+        total = int(
+            (self.conversation_injection_cap if in_conversation else self.injection_cap)
+            * scale
+        )
         free = max(0, total - reserve - conversation - rules - tail)
         keep = [
             k for i, k in enumerate(_PRIORITY) if (i + 1) * _MIN_USEFUL <= free

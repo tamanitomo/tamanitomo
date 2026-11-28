@@ -35,9 +35,9 @@ def test_the_hook_sizes_for_the_model_that_will_read_it(tmp_path):
     seen = []
     real = cc.Companion.budgets
 
-    def spy(self, scale=1.0):
+    def spy(self, scale=1.0, in_conversation=False):
         seen.append(scale)
-        return real(self, scale=scale)
+        return real(self, scale=scale, in_conversation=in_conversation)
 
     with mock.patch.object(cc.Companion, "budgets", spy):
         context.build(
@@ -45,3 +45,17 @@ def test_the_hook_sizes_for_the_model_that_will_read_it(tmp_path):
         )
         context.build(c, {"extra": {"user_message": "hi", "model": "gpt-6.2-sol"}})
     assert seen[:2] == [0.625, 1.0]
+
+
+def test_a_conversation_carries_far_more_than_a_scheduled_run():
+    # 3.52.0: a conversation's snapshot is sent once and re-read from the cache, so it gets the
+    # window's worth; a scheduled run (one turn, sent whole every time) keeps the smaller cap.
+    c = cc.Companion(context_tokens=272000)
+    s = cc.budget_scale("claude-sonnet-5-5")
+    scheduled, talk = c.budgets(scale=s), c.budgets(scale=s, in_conversation=True)
+    assert talk["total"] >= 2 * scheduled["total"]
+    assert all(
+        talk[k] >= scheduled[k]
+        for k in ("loops", "facts", "relationship", "episodes", "ambient")
+    )
+    assert c.conversation_injection_cap > c.injection_cap

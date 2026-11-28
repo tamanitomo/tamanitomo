@@ -1053,7 +1053,11 @@ def install_hook(c, m, report):
     # as well as the continuity block, so the limit has to cover both.
     import companion_vault_index as vault_index
 
-    need = vault_index.budget_chars(c) + c.injection_cap + SPILL_MARGIN
+    need = (
+        vault_index.budget_chars(c)
+        + max(c.injection_cap, c.conversation_injection_cap)
+        + SPILL_MARGIN
+    )
     spill = hooks.get("output_spill")
     spill = spill if isinstance(spill, dict) else {}
     try:
