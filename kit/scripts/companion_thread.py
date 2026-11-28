@@ -88,7 +88,7 @@ _recent_rows: dict = {}
 # conversation; those join when the app knows them as the human's
 # (_owner_conversations). Without them the last message, the gap and her missing the
 # human ignored a whole evening's talk in a game.
-THREAD_SOURCES = ("telegram", "cli", "desktop", "tui", "discord")
+THREAD_SOURCES = ("telegram", "matrix", "cli", "desktop", "tui", "discord")
 _owner_cache: dict = {}
 
 

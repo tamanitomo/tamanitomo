@@ -614,7 +614,7 @@ class Companion:
             not isinstance(reach, list)
             or len(reach) > 5
             or any(
-                r not in ("last", "watch", "wearable", "telegram", "screen")
+                r not in ("last", "watch", "wearable", "telegram", "matrix", "screen")
                 for r in reach
             )
             or len(set(reach)) != len(reach)

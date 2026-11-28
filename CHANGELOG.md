@@ -1,3 +1,13 @@
+## 3.62.0 — Matrix, one of their own channels (2026-11-28)
+
+- **A Matrix direct chat with the human is theirs.** A companion talked to over Matrix (Hermes's Matrix adapter, a
+  private homeserver) was invisible to the archive, recall and the chapters: only Telegram and this machine's own
+  clients counted as the human's. Now a Matrix DM with the human's own Matrix ID (the owner file's `"matrix"` list, or
+  a single `MATRIX_ALLOWED_USERS` entry) is theirs, like a Telegram DM; anyone else, and any group room, is not. The
+  archive labels it "Matrix"; her style note, the check-in, the thread, plans, "on this day" and the watch-along's
+  reach (a chat message there) know it too.
+- A test of the local-model setup no longer depends on whether a real llama-server runs on this machine's port.
+
 ## 3.61.0 — Recall reads her own notes (2026-11-28)
 
 - **An explicit question also searches what she keeps of their life beyond the conversations:** the moments she wrote

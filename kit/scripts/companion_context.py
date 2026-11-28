@@ -137,6 +137,8 @@ PLATFORM_NOTES = {
     "telegram": "This is Telegram: short messages, more of them, no markdown headings or code blocks "
     "unless asked. Voice notes and photos are ordinary here.",
     "discord": "This is Discord: casual, short, no headings.",
+    "matrix": "This is Matrix, on your own private server: a chat app, so short messages, more of them; light "
+    "markdown shows, but no headings or code blocks unless asked. Voice notes and photos are ordinary here.",
     "cli": "This is a terminal session. Longer, plainer replies are fine and formatting survives.",
     "terminal": "This is a terminal session. Longer, plainer replies are fine and formatting survives.",
     "api": "This is an API caller, not a person typing. Answer plainly.",
@@ -348,6 +350,7 @@ CHANNEL_LABELS = {
     "workspace": "the app",
     "terminal": "the terminal",
     "telegram": "Telegram",
+    "matrix": "Matrix",
     "api": "another app",
 }
 

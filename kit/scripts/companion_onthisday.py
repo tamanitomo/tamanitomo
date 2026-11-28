@@ -122,7 +122,7 @@ def said(c, days):
                     best = (points, record)
             if best[1] is not None:
                 record = best[1]
-                channel = record.channel or {"telegram": "Telegram", "workspace": "the app", "terminal": "a terminal",
+                channel = record.channel or {"telegram": "Telegram", "matrix": "Matrix", "workspace": "the app", "terminal": "a terminal",
                                              "api": "another app"}.get(record.source_kind, "")  # fmt: skip
                 found[day] = (_quote(record.content), channel)
         return found

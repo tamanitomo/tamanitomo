@@ -70,6 +70,7 @@ NIGHT = (
 OUT_WINDOW = 60  # minutes after "gotta go" that staying means staying
 CHANNELS = {
     "telegram": "Telegram",
+    "matrix": "Matrix",
     "workspace": "the app",
     "terminal": "a terminal",
     "api": "another app",

@@ -1981,8 +1981,8 @@ def last_place(c):
         placed = False
     if placed:
         return "wearable"
-    if source == "telegram":
-        return "telegram"
+    if source in ("telegram", "matrix"):  # 3.62.0: Matrix too
+        return source
     if source == "api_server":
         return "game"
     return "app"
@@ -2004,7 +2004,7 @@ def targets(c, now_playing):
     for want in getattr(c, "watchalong_reach", None) or ["last", "watch"]:
         if want == "last":
             place = last_place(c)
-            if place in ("wearable", "telegram"):
+            if place in ("wearable", "telegram", "matrix"):
                 want = place
             else:
                 continue  # the game and the app's window have no way to be reached mid-film; the next choice does
@@ -2028,6 +2028,7 @@ def reach_text(c, chosen):
         "watch": "as a buzz and a few words on their watch",
         "wearable": "on the device they wear",
         "telegram": "as a chat message",
+        "matrix": "as a chat message",
         "screen": "on the TV screen itself",
     }
     return (

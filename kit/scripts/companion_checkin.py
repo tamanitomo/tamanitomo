@@ -50,7 +50,7 @@ def read(c):
         return {"pending": 0, "last_end": "", "last_reflected": ""}
 
 
-OWNER_PLATFORMS = frozenset({"cli", "desktop", "tui", "telegram"})
+OWNER_PLATFORMS = frozenset({"cli", "desktop", "tui", "telegram", "matrix"})
 
 
 def flag(c, now=None, session_id="", platform="", trusted=False):

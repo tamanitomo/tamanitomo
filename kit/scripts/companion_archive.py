@@ -24,6 +24,7 @@ from companion_platform import atomic_write, file_lock
 
 CHANNELS = {
     "discord": "Discord",
+    "matrix": "Matrix",
     "telegram": "Telegram",
     "workspace": "the app",
     "terminal": "a terminal",

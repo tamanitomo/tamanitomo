@@ -428,6 +428,9 @@ class SetupRecoveryTests(WorkspaceFixture):
                 "kit.app.local_models.validate_model_safety", return_value=(True, "")
             ),
             patch("kit.app.local_models.status", return_value={"online": True}),
+            # a real llama-server on this machine's port must not decide the test (11-28: one serving 40,960
+            # tokens a conversation made the setup refuse, rightly, and the test fail)
+            patch("kit.app.local_models.served_window", return_value=0),
         ):
             result = self.wait(
                 self.post(
