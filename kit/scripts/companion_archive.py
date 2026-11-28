@@ -23,6 +23,7 @@ import companion_config as cc
 from companion_platform import atomic_write, file_lock
 
 CHANNELS = {
+    "discord": "Discord",
     "telegram": "Telegram",
     "workspace": "the app",
     "terminal": "a terminal",
@@ -72,6 +73,8 @@ def update(c, now=None, limit=20000):
                 return []
             rows = []
             for record in view.forward(after_stamp, after_id, now.timestamp()):
+                if record.legacy:
+                    continue  # the owner's legacy sessions come in through backfill only, once
                 rows.append(record)
                 if len(rows) >= limit:
                     break
@@ -143,13 +146,120 @@ def update(c, now=None, limit=20000):
         return {"copied": len(records), "months": sorted(by_month)}
 
 
+def _render_month(c, month, rows, tz):
+    """The readable .md of one month from its records (dicts as in the .jsonl), in time order."""
+    text, last_day = [], ""
+    first = dt.datetime.fromisoformat(rows[0]["at"]).astimezone(tz) if rows else None
+    if first:
+        text.append(f"# Conversations, {first.strftime('%B %Y')}\n")
+    for row in rows:
+        at = dt.datetime.fromisoformat(row["at"]).astimezone(tz)
+        day = at.date().isoformat()
+        if day != last_day:
+            text.append(f"\n## {at.strftime('%A')} {at.day} {at.strftime('%B')}\n")
+            last_day = day
+        body = (row.get("text") or "").replace("\n", "\n  ")
+        text.append(
+            f"**{at.strftime('%H:%M')} · {row.get('channel')} · {row.get('speaker')}:** {body}\n"
+        )
+    return "".join(text), last_day
+
+
+def backfill(c, now=None, limit=500000):
+    """Copy in every owner message the archive is missing (conversations the owner named in owner_legacy_sessions:
+    from before Hermes recorded a chat's type or the sender's id, or a channel no longer read), into its own month in
+    time order. Lines already there stay as they were; new ones carry "legacy": true; each month touched gets its .md
+    rewritten from its .jsonl. Idempotent: a second run adds nothing. No model is called (3.53.0).
+    """
+    import companion_transcript as transcript
+
+    now = now or dt.datetime.now(dt.timezone.utc)
+    tz = _tz(c)
+    base = folder(c)
+    with file_lock(cursor_path(c).with_suffix(".lock")):
+
+        def read(view):
+            rows = []
+            if view is None:
+                return rows
+            for record in view.forward(0, 0, now.timestamp()):
+                if record.legacy:
+                    rows.append(record)
+                    if len(rows) >= limit:
+                        break
+            return rows
+
+        try:
+            records = transcript.owner_evidence(c, read)
+        except (transcript.SourceUnavailable, ValueError, OSError) as exc:
+            return {"copied": 0, "months": [], "reason": str(exc)[:200]}
+        by_month = {}
+        for record in records:
+            at = dt.datetime.fromtimestamp(record.occurred_at, tz)
+            by_month.setdefault(at.strftime("%Y-%m"), []).append((at, record))
+        copied, months = 0, []
+        for month, rows in sorted(by_month.items()):
+            target = base / month[:4]
+            target.mkdir(parents=True, exist_ok=True)
+            jsonl, md = target / f"{month}.jsonl", target / f"{month}.md"
+            existing = []
+            if jsonl.exists():
+                existing = [
+                    json.loads(line)
+                    for line in jsonl.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+            have = {str(row.get("id")) for row in existing}
+            new = []
+            for at, record in rows:
+                if record.source_message in have:
+                    continue
+                have.add(record.source_message)
+                new.append(
+                    {
+                        "id": record.source_message,
+                        "session": record.source_session,
+                        "at": at.isoformat(timespec="seconds"),
+                        "channel": record.channel
+                        or CHANNELS.get(record.source_kind, record.source_kind),
+                        "speaker": c.human if record.speaker == "owner" else c.agent,
+                        "who": record.speaker,
+                        "text": record.content,
+                        "legacy": True,
+                    }
+                )
+            if not new:
+                continue
+            merged = sorted(
+                existing + new,
+                key=lambda row: (
+                    dt.datetime.fromisoformat(row["at"]).timestamp(),
+                    int(row["id"]) if str(row["id"]).isdigit() else 0,
+                ),
+            )
+            atomic_write(
+                jsonl,
+                "\n".join(json.dumps(row, ensure_ascii=False) for row in merged) + "\n",
+            )
+            text, _last = _render_month(c, month, merged, tz)
+            atomic_write(md, text)
+            copied += len(new)
+            months.append(month)
+        return {"copied": copied, "months": months}
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--home", type=pathlib.Path)
+    parser.add_argument(
+        "action", nargs="?", default="update", choices=["update", "backfill"],
+        help="update (the default: copy what is new) or backfill (copy in the owner's legacy sessions)",
+    )  # fmt: skip
     args = parser.parse_args()
-    print(json.dumps(update(cc.load(args.home))))
+    c = cc.load(args.home)
+    print(json.dumps(backfill(c) if args.action == "backfill" else update(c)))
 
 
 if __name__ == "__main__":

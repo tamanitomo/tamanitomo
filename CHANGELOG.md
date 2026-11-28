@@ -1,3 +1,17 @@
+## 3.53.0 — The beginning, kept (2026-11-27)
+
+- **Conversations from before the archive could prove whose they were.** Hermes once recorded neither a chat's type nor
+  the sender's id, so the first months of a relationship never reached the conversation archive, recall or the
+  chapters. The owner can now name those sessions in `owner_legacy_sessions` (after looking at them), and
+  `companion_archive.py backfill` copies them into their months in time order, marked `"legacy": true`; lines already
+  there stay as they were, each month's page is rebuilt from its records, and a second run adds nothing. Inside such a
+  session a bracket-led "user" line with no sender id (a compaction summary, a note, a task list) is the system's and
+  stays out; a voice note's transcript is the owner's words and goes in.
+- **Every version of Hermes's memory kept.** USER.md and MEMORY.md live outside the vault, so an entry a model patched
+  or removed survived only in backups; the vault commit job now mirrors them into `memory-archive/live/` when they
+  change, and git keeps each version.
+- The health watch warns at 10 GB free (was 1 GB, too late for a backup that stages several GB of copies).
+
 ## 3.52.0 — All of her, and real life first (2026-11-27)
 
 - **A conversation carries all of her.** A conversation's snapshot is sent once and re-read from the cache, so it now

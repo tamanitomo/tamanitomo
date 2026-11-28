@@ -92,6 +92,9 @@ class OwnerBinding:
     origin: str = "none"
     # (conversation name, what to call it) for each owner API conversation.
     api: tuple[tuple[str, str], ...] = ()
+    # Session ids the owner reviewed and named as theirs (companion.json owner_legacy_sessions): conversations from
+    # before Hermes recorded a chat's type or the sender's platform id, or from a channel no longer used (3.53.0).
+    legacy: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -105,6 +108,8 @@ class Record:
     # What to call the place: an "api" record's ("the game"), or a "workspace" record's
     # when the client holding that conversation named it; "" for every other record.
     channel: str = ""
+    # From a session the owner named in owner_legacy_sessions (kept as such in the archive).
+    legacy: bool = False
 
 
 def api_conversations(c):
@@ -170,7 +175,12 @@ def api_sessions(c, binding):
 def owner_binding(c):
     binding = _channel_binding(c)
     named = api_conversations(c)
-    return replace(binding, api=named) if named else binding
+    if named:
+        binding = replace(binding, api=named)
+    legacy = tuple(
+        sorted({str(s) for s in (getattr(c, "owner_legacy_sessions", None) or []) if s})
+    )
+    return replace(binding, legacy=legacy) if legacy else binding
 
 
 def _channel_binding(c):
@@ -214,12 +224,27 @@ def _channel_binding(c):
     return OwnerBinding(origin="none" if not ids else "telegram-allowlist-ambiguous")
 
 
+LEGACY_KINDS = {"telegram": "telegram", "discord": "discord"}
+# A voice note's transcript is the owner's own words, whatever wrapper it came in.
+_LEGACY_SPOKEN = ("[the user sent a voice",)
+
+
+def legacy_system_line(content):
+    """True for a bracket-led line the system put in a conversation (not the owner's words)."""
+    text = str(content or "").lstrip()
+    return text.startswith("[") and not text.lower().startswith(_LEGACY_SPOKEN)
+
+
 def session_kind(row, binding, workspace, api=None):
     """(kind, "") for an owner conversation, else (None, why not). `api` maps the
     session ids of the owner's named API conversations to their labels (api_sessions).
     """
     source = str(row.get("source") or "").lower()
     chat_id = str(row.get("chat_id") or "")
+    if binding.legacy and str(row.get("session_id") or "") in binding.legacy:
+        # The owner reviewed this session and named it theirs (owner_legacy_sessions): it predates the fields the
+        # checks below need (a chat type, a sender's platform id) or comes from a channel no longer read (3.53.0).
+        return LEGACY_KINDS.get(source, source or "legacy"), ""
     if source == API_SOURCE:
         known = str(row.get("session_id") or "") in (api or {})
         declared = str(row.get("session_key") or "").strip()
@@ -492,9 +517,14 @@ class Transcript:
             )
         accepted = OWNER_SOURCES + ((API_SOURCE,) if self.binding.api else ())
         sources = ",".join(f"'{name}'" for name in accepted)
+        # The owner's reviewed legacy sessions are read whatever their source (validated ids: no quoting needed).
+        legacy = ",".join(f"'{ident}'" for ident in self.binding.legacy)
+        where = f"s.source IN ({sources})" + (
+            f" OR s.id IN ({legacy})" if legacy else ""
+        )
         return (
             f"SELECT {','.join(fields)} FROM messages m JOIN sessions s ON s.id=m.session_id "
-            f"WHERE {self.scope} AND s.source IN ({sources})"
+            f"WHERE {self.scope} AND ({where})"
         )
 
     def _record(self, row):
@@ -509,8 +539,18 @@ class Transcript:
                 row["role"] == "user"
                 and kind == "telegram"
                 and not row["platform_message_id"]
+                and str(row["session_id"]) not in self.binding.legacy
             ):
                 reason = "unverified_sender"
+            elif (
+                row["role"] == "user"
+                and str(row["session_id"]) in self.binding.legacy
+                and not row["platform_message_id"]
+                and legacy_system_line(row["content"])
+            ):
+                # In a legacy session a "user" line with no sender id that opens with a bracketed marker is the
+                # system's (a compaction summary, a note, a task list), never the owner's words.
+                reason = "legacy_system_line"
             elif row["role"] == "assistant" and silent(row["content"]):
                 reason = "silent"
             elif (
@@ -551,6 +591,7 @@ class Transcript:
                 if kind in ("api", "workspace")
                 else ""
             ),
+            str(row["session_id"]) in self.binding.legacy,
         )
 
     def forward(self, after_stamp, after_id, end_stamp, end_inclusive=True):

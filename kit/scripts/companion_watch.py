@@ -44,7 +44,7 @@ from companion_platform import atomic_write
 KIT = pathlib.Path(__file__).resolve().parents[2]
 RENOTIFY_SECONDS = 6 * 3600
 STATE_UNCONFIRMED_HOURS = 3
-LOW_DISK_BYTES = 1_000_000_000
+LOW_DISK_BYTES = 10_000_000_000  # 3.53.0: a backup stages a few GB of copies; 1 GB was too late to warn
 # A passing hook run is reused briefly: the workspace polls problems every 30 s
 # and each run spawns an interpreter. Failures are always re-run.
 HOOK_PASS_REUSE_SECONDS = 300

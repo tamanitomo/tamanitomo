@@ -156,3 +156,127 @@ class ArchiveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LegacyBackfillTests(unittest.TestCase):
+    """3.53.0: conversations from before Hermes recorded a chat's type or the sender's id (or from a channel no longer
+    read) were never archived, so the archive began months after the relationship did. A session the owner names in
+    owner_legacy_sessions is accepted, and `backfill` copies it into its months in time order, marked legacy.
+    """
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.c = cc.Companion(
+            agent="Nova", human="Robin", profile="nova", timezone="America/New_York",
+            hermes_root=self.tmp / ".hermes", vault=self.tmp / "vault",
+        )  # fmt: skip
+        self.c.home.mkdir(parents=True)
+        (self.c.home / ".tamanitomo-chat-owner.json").write_text(
+            json.dumps({"telegram": [OWNER_TELEGRAM]}), encoding="utf-8"
+        )
+        self.store = HermesStore(self.c.home)
+        owner = dict(user_id=OWNER_TELEGRAM, chat_id=OWNER_TELEGRAM, chat_type="dm")
+        # a verified May conversation, already archivable
+        self.store.session("tg-may", "telegram", started=at(5, 23, 10), **owner)
+        self.store.say("tg-may", "user", "Good morning, Nova", at(5, 24, 9))
+        # an old-style May session: no chat type, no user, no sender ids
+        self.store.session("old", "telegram", started=at(5, 23, 0))
+        self.store.say(
+            "old",
+            "user",
+            "Hi, are you there?",
+            at(5, 23, 0, 57),
+            platform_message_id=None,
+        )
+        self.store.say("old", "assistant", "I'm here. Hi, Robin.", at(5, 23, 0, 58))
+        self.store.say(
+            "old",
+            "user",
+            "Tell me about yourself",
+            at(5, 24, 21),
+            platform_message_id=None,
+        )
+        self.store.say(
+            "old",
+            "user",
+            "[CONTEXT COMPACTION] earlier turns summarised",
+            at(5, 24, 22),
+            platform_message_id=None,
+        )
+        # a July thread on a channel no longer read
+        self.store.session("dc", "discord", started=at(7, 4, 20))
+        self.store.say(
+            "dc",
+            "user",
+            "Fireworks are starting",
+            at(7, 4, 21),
+            platform_message_id=None,
+        )
+
+    def read(self, month):
+        path = self.c.data / "conversations" / "2026" / f"{month}.jsonl"
+        return (
+            [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+            if path.exists()
+            else []
+        )
+
+    def test_old_sessions_are_left_out_until_the_owner_names_them(self):
+        archive.update(self.c)
+        self.assertEqual(
+            [r["text"] for r in self.read("2026-05")], ["Good morning, Nova"]
+        )
+        self.assertEqual(archive.backfill(self.c)["copied"], 0)  # nothing named yet
+
+    def test_backfill_puts_them_in_their_months_in_time_order_and_once(self):
+        archive.update(self.c)
+        before = (
+            (self.c.data / "conversations/2026/2026-05.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        self.c.owner_legacy_sessions = ["old", "dc"]
+        out = archive.backfill(self.c)
+        self.assertEqual((out["copied"], out["months"]), (4, ["2026-05", "2026-07"]))
+        may = self.read("2026-05")
+        self.assertEqual(
+            [r["text"] for r in may],
+            [
+                "Hi, are you there?",
+                "I'm here. Hi, Robin.",
+                "Good morning, Nova",
+                "Tell me about yourself",
+            ],
+        )
+        self.assertEqual(
+            [r.get("legacy", False) for r in may], [True, True, False, True]
+        )
+        after = (
+            (self.c.data / "conversations/2026/2026-05.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        self.assertTrue(
+            all(line in after for line in before)
+        )  # what was there stays as it was
+        july = self.read("2026-07")
+        self.assertEqual((july[0]["channel"], july[0]["speaker"]), ("Discord", "Robin"))
+        md = (self.c.data / "conversations/2026/2026-05.md").read_text(encoding="utf-8")
+        self.assertTrue(md.startswith("# Conversations, May 2026\n"))
+        self.assertLess(md.index("Hi, are you there?"), md.index("Good morning, Nova"))
+        # the system's line in the old session is not archived as Robin's words
+        self.assertNotIn("CONTEXT COMPACTION", "".join(r["text"] for r in may))
+        self.assertEqual(
+            archive.backfill(self.c)["copied"], 0
+        )  # a second run adds nothing
+        archive.update(self.c)
+        self.assertEqual(
+            len(self.read("2026-05")), 4
+        )  # the regular run does not copy them again
+
+    def test_session_ids_are_checked(self):
+        for bad in (["x'; DROP TABLE messages; --"], ["a b"], "old"):
+            with self.assertRaises(ValueError):
+                cc.Companion(
+                    agent="Nova", human="Robin", owner_legacy_sessions=bad
+                ).validate()

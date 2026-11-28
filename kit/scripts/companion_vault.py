@@ -87,13 +87,44 @@ def init(c):
     return {"ready": True, "created": True, "root": str(root)}
 
 
+MEMORY_FILES = ("USER.md", "MEMORY.md")
+
+
+def mirror_hermes_memory(c):
+    """Hermes's always-loaded memory files live outside the vault, so an entry a model patched or removed survived only
+    in backups, for as long as they keep it. The commit job mirrors them into memory-archive/live/ when they change,
+    so git keeps every version for good (3.53.0). Returns the names copied."""
+    dest = pathlib.Path(c.soul_dir) / "memory-archive" / "live"
+    copied = []
+    for name in MEMORY_FILES:
+        src = pathlib.Path(c.home) / "memories" / name
+        try:
+            text = src.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        target = dest / name
+        try:
+            same = target.read_text(encoding="utf-8") == text
+        except OSError:
+            same = False
+        if not same:
+            dest.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            copied.append(name)
+    return copied
+
+
 def commit(c, now=None, message=None):
-    """Commit whatever changed. Silent and cheap when nothing did."""
+    """Commit whatever changed (Hermes's memory files mirrored in first). Silent and cheap when nothing did."""
     now = now or dt.datetime.now(dt.timezone.utc)
     root = pathlib.Path(c.vault)
     state = init(c)
     if not state.get("ready"):
         return {"committed": False, **state}
+    try:
+        mirror_hermes_memory(c)
+    except OSError:
+        pass  # never costs the commit of everything else
     status = _git(root, "status", "--porcelain")
     if status.returncode:
         return {"committed": False, "reason": (status.stderr or "").strip()[:200]}

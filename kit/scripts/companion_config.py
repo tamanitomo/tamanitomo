@@ -473,6 +473,10 @@ class Companion:
     # heart rate) that get a short slot of their own in every turn's context instead of a share
     # of the ambient section, which is the first thing dropped when the context is full.
     ambient_pinned: list = dataclasses.field(default_factory=list)
+    # Session ids (from Hermes's state.db) the owner has looked at and names as their own conversations with the
+    # companion, from before Hermes recorded a chat's type or the sender's id (or from a channel no longer used): the
+    # archive, recall and chapters accept them, and `companion_archive.py backfill` copies them in (3.53.0).
+    owner_legacy_sessions: list = dataclasses.field(default_factory=list)
     watchalong_scope: str = "anything"
     # While she follows along she keeps the story, a short note every two minutes on her
     # background model. watchalong_sight adds a few frames of each stretch to its note (keyframes
@@ -617,6 +621,18 @@ class Companion:
         ):
             raise ValueError(
                 "watchalong_reach must list last, watch, wearable, telegram or screen, each once"
+            )
+        legacy = self.owner_legacy_sessions
+        if (
+            not isinstance(legacy, list)
+            or len(legacy) > 500
+            or any(
+                not isinstance(n, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", n)
+                for n in legacy
+            )
+        ):
+            raise ValueError(
+                "owner_legacy_sessions must list session ids (letters, digits, _ . : -)"
             )
         pinned = self.ambient_pinned
         if (
