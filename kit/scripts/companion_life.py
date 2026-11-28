@@ -754,9 +754,20 @@ def decline_idea(root, ident):
     return data["declined"]
 
 
+# A note that closes one of her own ideas: it is finished, not something to offer again.
+CLOSED_NOTE = ("closed", "finished", "done", "abandoned", "dropped", "let go")
+
+
+def closed(idea):
+    """Whether her note on an idea of her own says it is over."""
+    note = " ".join(str((idea or {}).get("note") or "").split()).casefold()
+    return note.startswith(CLOSED_NOTE)
+
+
 def palette(root):
-    """Every idea available to her: the shipped seeds plus her own, hers winning."""
-    own = interests(root)["added"]
+    """Every idea available to her: the shipped seeds plus her own, hers winning; one
+    she has closed is not offered again (adding it anew reopens it)."""
+    own = [x for x in interests(root)["added"] if not closed(x)]
     rows = {x["id"]: x for x in _seed_ideas()}
     rows.update({x["id"]: x for x in own})
     return list(rows.values())

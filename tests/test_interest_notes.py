@@ -75,3 +75,10 @@ def test_the_command_dates_a_note(companion, tmp_path):
     life.add_idea(companion.life, {"title": "Kite"})
     saved = json.loads((companion.life / life.IDEAS_FILE).read_text())["added"][-1]
     assert "noted_on" not in saved
+
+
+def test_a_closed_idea_is_not_offered_as_todays_idea(companion):
+    closed = note(companion, "Autumn colour study", "Closed: proof checked", 1)
+    assert closed not in {x["id"] for x in life.palette(companion.life)}
+    note(companion, "Autumn colour study", "a second study, in winter light", 0)
+    assert closed in {x["id"] for x in life.palette(companion.life)}

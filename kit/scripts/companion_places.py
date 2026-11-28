@@ -459,8 +459,10 @@ def render(c, limit=1800, now=None):
         return ""
     now = now or dt.datetime.now(_tz(c))
     today = now.astimezone(_tz(c)).date()
-    count = visits(c, now)
-    here = _here(c)
+    try:
+        count, here = visits(c, now), _here(c)
+    except Exception:  # noqa: BLE001 -- the order and counts are a courtesy
+        count, here = {}, ""
     order = {p["id"]: i for i, p in enumerate(rows)}
     rows = sorted(
         rows,

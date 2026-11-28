@@ -570,16 +570,17 @@ def lately_line(c, now):
 # into looking up a book she already owned. A closed one is not continuing at all.
 NOTE_DAYS = 7
 INTERESTS_SHOWN = 5
-CLOSED_NOTE = ("closed", "finished", "done", "abandoned", "dropped", "let go")
 
 
 def interest_lines(added, now):
     """Lines for her latest continuing interests: closed ones left out, a recent note
     with its date, an old or undated one as the title alone."""
+    import companion_life
+
     out = []
     for idea in reversed(added or []):
         note = " ".join(str(idea.get("note") or "").split())
-        if note.casefold().startswith(CLOSED_NOTE):
+        if companion_life.closed(idea):
             continue
         line = f"- {idea.get('id', '')}: {idea.get('title', '')}"
         try:
@@ -661,7 +662,10 @@ def day_ideas(c, now):
             f"- {idea['id']}: {idea['title']}"
             + (f" ({', '.join(str(b) for b in bits)})" if bits else "")
         )
-    own = interest_lines(own, now)
+    try:
+        own = interest_lines(own, now)
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        own = []
     if own:
         lines.append("Your continuing interests (a note shows the day you wrote it):")
         lines += own

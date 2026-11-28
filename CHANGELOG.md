@@ -1,3 +1,30 @@
+## 3.66.0 — She can see her own life (2026-11-28)
+
+- **Her storylines reach her again.** The storyline section was trimmed by dropping whole lines, and a long header
+  plus a long first storyline came to more than the limit, so every run and chat turn saw the header alone. Lines are
+  now shortened inside and none is dropped; the header is one sentence (the commands stay in chat turns). A still
+  storyline reads as the fact: "Nothing has moved for N days."
+- **Old notes stop giving orders.** An interest's note now records the day it was written; the pre-read shows it with
+  that day for a week, then the title alone, and leaves out interests whose note starts Closed, Finished or Done
+  (nor are they offered as ideas any more).
+- **She asks once, then waits for his turn.** A callback she has already raised (her sent messages and chat replies,
+  read from the outbox and the conversation, no new state) leaves "ready to raise" for a block that says how it
+  stands: he has not written since; he has (close it if answered, else once more at most); asked twice with no answer
+  (let it rest). After a day without word, a once-raised callback is ready once more.
+- **Hermes's notices are not her words.** Failure notices ("This turn did not complete...") and Hermes's own notes (a
+  background process finishing) are left out of the thread, the rhythm and the last-message times. When her last reply
+  was replaced by a failure notice, she is told it did not get through and to say what she meant.
+- **People bookkeeping.** `--spoke-to <id>` on `transition`/`continue` records a call or messages as contact; hearing
+  someone's news counts too; a seeded person she has met is hers; a stranger she never met is not listed as someone
+  she has lost touch with.
+- **Her whole world stays visible.** No place is dropped from the places block to fit; descriptions shorten instead.
+  Home comes first, then where she is, then where she goes most, with how many days she was there lately and, from
+  five, that she is a regular. A new room named like one of her venues is refused.
+- **Smaller truths.** The full pre-reads no longer carry the routine's whole-day theme catalogue (about 5.5k
+  characters a run). Today's routine no longer runs tomorrow's plan between the wind-down and midnight. On-this-day
+  scores and quotes only his own words. Spotify says when a track was played and nothing after a day. Photo light
+  follows today's real sunrise, sunset and sky. The same four-word opening twice in twelve hours is refused as a repeat.
+
 ## 3.65.3 — The right day, the right room, the real weather (2026-11-28)
 
 - **A plan made after midnight is for the day that has begun.** `plan-tomorrow` (and the local-model wind-down) filed
