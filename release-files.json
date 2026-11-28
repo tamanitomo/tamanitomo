@@ -341,5 +341,6 @@
   "tests/test_realtime_voice_browser.py",
   "kit/scripts/companion_received.py",
   "kit/scripts/companion_archive_index.py",
-  "kit/scripts/companion_grain.py"
+  "kit/scripts/companion_grain.py",
+  "kit/scripts/companion_wishes.py"
 ]

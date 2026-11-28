@@ -249,6 +249,8 @@ def mapping_for(
             "weekcard",
             "asks",
             "chapters",
+            "wishes",
+            "canon",
         )
     }
     commands["DOCTOR_CMD"] = terminal_python_command(

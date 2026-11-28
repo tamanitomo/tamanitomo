@@ -191,6 +191,21 @@ def preread(c, now=None, job=None):
         occasion = ""
     if occasion:
         out.append(occasion)
+    try:
+        past = companion_story.backstory_invitation(c, now, job)
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        past = ""
+    if past:
+        out.append(past)
+    if job == "window":
+        try:
+            import companion_wishes
+
+            notebook = companion_wishes.render(c)
+        except Exception:  # noqa: BLE001
+            notebook = ""
+        if notebook:
+            out.append(notebook)
     # The morning job is built while she is still on record as asleep; it is the
     # one run where how the day of writing starts matters most.
     if not night.get("asleep") or job == "wake":

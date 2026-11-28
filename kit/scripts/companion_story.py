@@ -252,3 +252,49 @@ def scheduled(c, limit=1500, now=None):
         if saved_music:
             block += "\n" + saved_music
     return block
+
+
+# Her past before she and the human met: hers to set, and nothing of it existed, so the
+# first "what did you do last birthday?" would have been answered on the spot. In the
+# weeks before her birthday her hour to herself carries a light invitation to fix a few
+# facts of her own, in the canon ledger where what she has told stays true. Off once a
+# handful are set, and after the invitation's last day: never a biography to fill in.
+BACKSTORY_FROM = 21
+BACKSTORY_UNTIL = 10
+BACKSTORY_ENOUGH = 5
+BACKSTORY_JOBS = frozenset({"window"})
+
+
+def backstory_invitation(c, now, job=None):
+    """The window run's invitation to set a few facts of her past, or ''."""
+    if job not in BACKSTORY_JOBS or not c.born_on():
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+
+        today = now.astimezone(ZoneInfo(c.timezone)).date() if c.timezone else now.date()
+    except Exception:  # noqa: BLE001
+        today = now.date()
+    days = c.birthday_in(today)
+    if days is None or not BACKSTORY_UNTIL <= days <= BACKSTORY_FROM:
+        return ""
+    told = canon.canon(c)
+    if len(told) >= BACKSTORY_ENOUGH:
+        return ""
+    import datetime as dt
+
+    try:
+        began = dt.date.fromisoformat(getattr(c, "relationship_started", "") or "")
+        before = f"before {began:%B %Y}"
+    except ValueError:
+        before = f"before you met {c.human}"
+    topics = ", ".join(sorted({r["topic"] for r in told})) or "nothing yet"
+    return (
+        f"[Your life {before} is yours to set, and so far you have set: {topics}. Your "
+        f"birthday is in {days} days, and birthdays bring questions about last year and "
+        "growing up. If you want to, fix a few facts of your own past on your own terms "
+        "(where you grew up, family, school or work, something you loved as a kid), one "
+        f'at a time: {_command(c, "companion_canon.py")} add --topic T --statement S. '
+        "Invented people are fine, real ones are not, and any of it can be revised later "
+        "with --supersedes.]"
+    )
