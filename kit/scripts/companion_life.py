@@ -531,6 +531,70 @@ def people_due(root, day=None, count=3):
     return rows[:count] if count else rows
 
 
+# --- late diary pages --------------------------------------------------------
+#
+# The daily journal writes yesterday's page, once, and a provider error that
+# morning (rate limits, an outage) cost the whole page: days she lived, on record,
+# with nothing in her diary. They are listed here for the next daily run to write
+# late, a couple at a time, from that day's own records. A day with too little on
+# record is not a day to write up: nothing is backfilled.
+LATE_DAYS = 14
+LATE_PER_RUN = 2
+LATE_MIN_RECORDS = 6
+_HEADING = re.compile(r"(?m)^## (\d{4}-\d{2}-\d{2})\b")
+
+
+def _diary_days(c):
+    """Every day with a page, in the diary and its monthly archives."""
+    days = set()
+    files = [c.soul_dir / "Lifelog.md"]
+    files += sorted((c.soul_dir / "continuity" / "archive").glob("Lifelog-*.md"))
+    for path in files:
+        try:
+            days.update(_HEADING.findall(path.read_text(encoding="utf-8")))
+        except OSError:
+            continue
+    return days
+
+
+def _lived(root, day):
+    """How many awake records, confirmed by a run, the day has."""
+    count = 0
+    for row in read_events(root, day.isoformat(), limit=0):
+        state = row.get("state") or {}
+        if not state.get("asleep") and state.get("confirmed", True):
+            count += 1
+    return count
+
+
+def late_pages(c, today):
+    """Days of the last fortnight (before yesterday) she lived whose page is missing,
+    oldest first, at most LATE_PER_RUN: {"late": [...], "more": n}."""
+    if isinstance(today, str):
+        today = dt.date.fromisoformat(today)
+    written = _diary_days(c)
+    missing = []
+    for back in range(LATE_DAYS, 1, -1):
+        day = today - dt.timedelta(days=back)
+        if day.isoformat() in written:
+            continue
+        records = _lived(c.life, day)
+        if records >= LATE_MIN_RECORDS:
+            missing.append({"day": day.isoformat(), "records": records})
+    return {
+        "late": missing[:LATE_PER_RUN],
+        "more": max(0, len(missing) - LATE_PER_RUN),
+        "rule": (
+            "Each is a day you lived whose page was never written. Write it from that day's "
+            "own records only (history --day DAY --digest), headed exactly ## DAY, its first "
+            "line saying it is written late and on which day. Nothing that is not on record, "
+            "and no hindsight from the days after."
+            if missing
+            else "No late pages: every day you lived lately has its page."
+        ),
+    }
+
+
 # --- their side --------------------------------------------------------------
 #
 # Her people existed only when she went to them: nobody ever texted first, had
@@ -1546,6 +1610,10 @@ def main():
     s.add_parser(
         "dates", help="Local today and yesterday, portable across operating systems"
     )
+    s.add_parser(
+        "late-pages",
+        help="Days lately you lived whose diary page is missing, a couple at a time",
+    )
     ct = s.add_parser(
         "contact",
         help="Whether the human actually spoke to her on a day, from the session record",
@@ -1808,6 +1876,8 @@ def main():
                 "Continue unchanged scenes briefly; record meaningful transitions without sending tick messages."
             ),
         }
+    elif a.cmd == "late-pages":
+        out = late_pages(c, now.astimezone(_tz(c)).date())
     elif a.cmd == "history":
         if a.digest:
             out = history_digest(
