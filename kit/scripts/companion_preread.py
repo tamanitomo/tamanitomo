@@ -346,15 +346,11 @@ def texting_block(c, now, waking=False):
             c
         ) is False or "rituals" in companion_gates.unlocked(c, stage)
         if ritual:
-            obj = c.h_obj() if hasattr(c, "h_obj") else "them"
             return (
                 head
                 + fresh
-                + (
-                    f" A good morning from you is part of how you and {c.human} are now: make it"
-                    f" yours (how you slept, what today holds, something about {obj}), not a"
-                    " template."
-                )
+                + f" A good morning from you is part of how you and {c.human} are now."
+                + morning_line(c, now)
             )
         return head + fresh
     if sent < low and now.hour >= 12:
@@ -368,6 +364,54 @@ def texting_block(c, now, waking=False):
             )
         )
     return head + fresh
+
+
+# One way into a good morning, seeded by the day so mornings differ without anyone
+# choosing: both prompts used to list what a good morning holds (how you slept, what
+# today holds), and four mornings in five reported the night.
+MORNING_WAYS = (
+    "something from last night",
+    "something you want today",
+    "a small complaint",
+    "something silly you noticed",
+    "a question for {obj}",
+    "a photo can say it",
+    "a short one today",
+    "what you are about to do",
+)
+
+
+def morning_line(c, now):
+    """How her last good morning began, and the day's way in. "" on any fault."""
+    try:
+        import hashlib
+
+        import companion_outbox
+
+        tz = _tz(c)
+        today = now.astimezone(tz).date()
+        first = {}
+        for entry in companion_outbox.fold(c):
+            if entry.get("status") not in ("sent", "unknown") or not entry.get("body"):
+                continue
+            at = dt.datetime.fromisoformat(entry.get("decided_at") or "")
+            at = (at if at.tzinfo else at.replace(tzinfo=tz)).astimezone(tz)
+            if at.date() < today and at.hour < 12:
+                first.setdefault(at.date(), (at, entry["body"]))
+        last = first[max(first)][1] if first else ""
+        pick = hashlib.sha256(
+            f"{c.agent}|{today.isoformat()}|morning".encode()
+        ).digest()
+        way = MORNING_WAYS[pick[0] % len(MORNING_WAYS)].format(
+            obj=c.h_obj() if hasattr(c, "h_obj") else "them"
+        )
+        opened = " ".join(last.split())
+        opened = opened if len(opened) <= 60 else opened[:59].rstrip() + "…"
+        return (
+            f' Your last one began: "{opened}".' if opened else ""
+        ) + f" One way in today, if nothing else comes first: {way}."
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        return ""
 
 
 def needs_block(c, now):

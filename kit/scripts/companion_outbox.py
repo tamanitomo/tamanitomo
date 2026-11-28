@@ -307,6 +307,24 @@ def _bare_words(body, names=frozenset()):
     return words
 
 
+def _salutation(body, names=frozenset()):
+    """The habit a message opens with: "name" when it starts with a name ("Robin —
+    the..."), "good morning" for a morning greeting, else "". The three-word opener
+    could never see a name-first habit, since the words after the name differ."""
+    words = re.findall(r"[\w'’]+", str(body or "").casefold())[:4]
+    head = []
+    for word in words:
+        if word in GREETINGS or word in names:
+            head.append(word)
+        else:
+            break
+    if not head:
+        return ""
+    if head[0] in names:
+        return "name"
+    return "good morning" if "morning" in head else ""
+
+
 def _lead(body, names=frozenset()):
     """How a message begins once it gets going: its first LEAD_WORDS words after any
     greeting or name, for a message long enough to have a lead at all."""
@@ -368,6 +386,16 @@ def repeats(c, body, now=None, history=None):
                     f"you began a message the same way at {at.astimezone(tz):%H:%M}: "
                     f'"{entry.get("body", "")[:80]}". Say it another way, or say something new.'
                 )
+    hello = _salutation(body, names)
+    if hello and len(body.split()) >= 8:
+        sent = [e for _, e in said if e.get("status") == "sent"][-OPENER_WINDOW:]
+        same = [e for e in sent if _salutation(e.get("body"), names) == hello]
+        if len(same) >= OPENER_REPEATS:
+            return (
+                f"{len(same)} of your last {len(sent)} messages open with "
+                f'{"the name" if hello == "name" else chr(34) + hello + chr(34)}; '
+                "open this one another way."
+            )
     opener = _opener(body)
     if opener and len(body.split()) >= 8:
         sent = [e for _, e in said if e.get("status") == "sent"][-OPENER_WINDOW:]

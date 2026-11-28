@@ -813,6 +813,23 @@ class SayingItAgainTests(unittest.TestCase):
                 "I followed a small curiosity about clocks this morning, it was fun."
             )
 
+    def test_opening_with_the_name_every_time_is_refused(self):
+        for n, topic in enumerate(("the tide tables", "this kite", "one bridge")):
+            self.said(
+                f"Robin — {topic} turned out to be a whole afternoon, thing {n}.", n + 1
+            )
+        with self.assertRaisesRegex(
+            ValueError, "3 of your last 3 messages open with the name"
+        ):
+            self.queue(
+                "Robin, the clock tower finally chimed on time and I clapped like a fool."
+            )
+        self.assertTrue(
+            self.queue(
+                "The clock tower finally chimed on time and I clapped like a fool."
+            )["written"]
+        )
+
     def test_the_same_lead_twice_in_a_day_is_refused(self):
         self.said(
             "Caught the early ferry, and the whole deck smelled of salt.",
