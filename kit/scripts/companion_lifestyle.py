@@ -6,6 +6,7 @@ Only authored actions change this state. Time makes an action due, never done.
 import copy
 import datetime as dt
 import json
+import re
 from zoneinfo import ZoneInfo
 
 CATEGORIES = ("day", "active", "sleep", "underwear", "outerwear", "footwear")
@@ -19,6 +20,26 @@ MAX_BATH_MINUTES = 40
 # cardigan, which nobody washes after one wear. The starter closet has one
 # cardigan, and it was unwearable from the first time it came off until a load.
 STAYS_CLEAN = ("footwear", "outerwear")
+# In the closet but not something to spend a day in: a swimsuit, a towel, a robe. They
+# were counted as clean tops and bottoms, so laundry could read as not due while every
+# shirt was in the hamper, and a towel filed as day clothing was offered like any shirt.
+NOT_DAYWEAR = re.compile(
+    r"\b(swim\w*|bikini|bathing suit|towel|bath ?robe|robe|wetsuit|rash ?guard)\b",
+    re.I,
+)
+
+
+def day_wear(item):
+    """Whether a day or active piece is something to wear through a day: not a
+    swimsuit, a towel or a robe, by its id or description (what it is for can mention
+    a swim without the piece being a swimsuit)."""
+    if not isinstance(item, dict):
+        return False
+    text = " ".join(
+        str(item.get(k) or "").replace("-", " ").replace("_", " ")
+        for k in ("id", "description")
+    )
+    return not NOT_DAYWEAR.search(text)
 GUIDANCE = """EVERYDAY LIFE: Follow the routine anchors, including meals, getting ready, interests,
 exercise, errands and time outside. Choose specific places and enjoyable activities that fit your
 personality. These are your own outings: never real bookings, and never claims about the human. Carry an
@@ -491,7 +512,7 @@ def laundry_status(state, closet):
             groups["sleepwear"] += 1
         elif cat == "underwear":
             groups["underwear"] += 1
-        elif cat in ("day", "active"):
+        elif cat in ("day", "active") and day_wear(item):
             if cov in ("top", "full"):
                 groups["tops"] += 1
             if cov in ("bottom", "full"):

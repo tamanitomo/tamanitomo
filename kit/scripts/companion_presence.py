@@ -1001,7 +1001,47 @@ def update(c, data, now=None, dry_run=False):
         companion_active.write(c, now)
     except (OSError, ValueError, ImportError):
         pass
+    try:
+        heads_up = bedtime_heads_up(state, previous)
+    except Exception:  # noqa: BLE001 -- a note, never the record
+        heads_up = ""
+    if heads_up and isinstance(result, dict):
+        result = {**result, "heads_up": heads_up}
     return result
+
+
+# Asleep in a towel, a swimsuit or the bathroom: a night recorded straight from a
+# shower could carry that until morning. Not refused (she may really have dozed off
+# there); said once, on the record that starts the sleep.
+_BATHROOM = re.compile(r"\b(bath ?room|shower|en ?suite)\b", re.I)
+_WET = re.compile(r"\b(towel|swim\w*|bikini|bathing)\b", re.I)
+
+
+def bedtime_heads_up(state, previous=None):
+    """A note when a record goes to sleep in a towel, a swimsuit or the bathroom."""
+    if not state.get("asleep") or ((previous or {}).get("state") or {}).get("asleep"):
+        return ""
+    wet = []
+    for item in state.get("outfit") or []:
+        ident = str(item.get("id") or "") if isinstance(item, dict) else str(item)
+        text = ident + " " + (
+            str(item.get("description") or "") if isinstance(item, dict) else ""
+        )
+        if _WET.search(text.replace("-", " ").replace("_", " ")):
+            wet.append(ident)
+    where = " ".join(str(state.get(k) or "") for k in ("room", "location"))
+    bits = []
+    if wet:
+        bits.append("still in " + ", ".join(sorted(set(wet))))
+    if _BATHROOM.search(where):
+        bits.append("in the bathroom")
+    if not bits:
+        return ""
+    return (
+        "Recorded asleep " + " and ".join(bits) + ". If that is really how the night "
+        "began, leave it. If you meant to go to bed, record the change: pajamas (or "
+        "whatever you sleep in) and the bedroom."
+    )
 
 
 def _note_missed_commitment(c, state, parent, now):
