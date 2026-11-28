@@ -120,9 +120,10 @@ def chat_parts(c, relationship_budget, compact=False, now=None):
         import companion_arcs
 
         running = companion_arcs.render(c, now=now)
-    except (OSError, ValueError):
-        running = ""
-    if running and (companion_arcs.active(c) or not compact):
+        shown_arcs = bool(companion_arcs.active(c))
+    except Exception:  # noqa: BLE001 -- her storylines are a section, not the turn
+        running, shown_arcs = "", False
+    if running and (shown_arcs or not compact):
         parts.append((5, running))
     if not relationship_budget and (places.places(c) or canon.canon(c)):
         suppressed.add("your places and history")
@@ -159,8 +160,9 @@ def scheduled(c, limit=1500, now=None):
     try:
         import companion_arcs
 
-        running = companion_arcs.render(c, now=now)
-    except (OSError, ValueError):
+        # The scheduled runs' own instructions name the commands; the header need not.
+        running = companion_arcs.render(c, now=now, commands=False)
+    except Exception:  # noqa: BLE001 -- a pre-read that fails is a run that is skipped
         running = ""
     if running:
         block = (block + "\n" if block else "") + running

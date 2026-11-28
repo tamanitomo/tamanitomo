@@ -332,8 +332,74 @@ def _command(c):
     return terminal_python_command(pathlib.Path(__file__), "--home", c.home)
 
 
-def render(c, now=None, limit=1500):
-    """Her running storylines with their pace, or the invitation to start one."""
+# How much of a storyline's own words each line carries, widest first. The line is
+# shortened inside, never dropped: the header and the first storyline used to come to
+# more than the limit between them, so every run and every chat turn was handed the
+# header alone, and a storyline nobody showed her stood still for eleven days.
+# (premise, last step, its result, next, obstacle); the full text stays in `show`.
+LINE_CAPS = (
+    (300, 300, 240, 300, 200),
+    (160, 200, 120, 160, 120),
+    (100, 140, 0, 100, 80),
+    (60, 80, 0, 60, 40),
+)
+
+
+def _cut(value, limit):
+    """`value` in at most `limit` characters, cut at a word with an ellipsis."""
+    value = re.sub(r"\s+", " ", str(value or "")).strip()
+    if limit <= 0:
+        return ""
+    if len(value) <= limit:
+        return value
+    return value[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(",;:—- ") + "…"
+
+
+def _line(c, a, today, caps):
+    premise, step, result, then, block = caps
+    started = _day(a["started_on"])
+    week = max(1, (today - started).days // 7 + 1)
+    last = a["beats"][-1] if a["beats"] else None
+    still = max(0, (today - _day(last["on"] if last else a["started_on"])).days)
+    line = (
+        f'- "{a["title"]}" [id={a["id"]}] ({a["type"]}, week {week} of about '
+        f'{a["weeks"]}): {_cut(a["premise"], premise)}'
+    )
+    if last:
+        line += f' Last step ({last["on"]}): {_cut(last["text"], step)}'
+        if last.get("result") and result:
+            line += (
+                f' Result ({last.get("result_type") or "progress"}): '
+                f'{_cut(last["result"], result)}'
+            )
+    if a.get("next_action"):
+        line += f' Next: {_cut(a["next_action"], then)}'
+    if a.get("obstacle"):
+        line += f' Obstacle: {_cut(a["obstacle"], block)}'
+    if a.get("artifacts"):
+        import companion_perspectives as perspectives
+
+        available = sum(
+            1
+            for ref in a["artifacts"]
+            if perspectives.resolve_artifact(c, ref)["available"]
+        )
+        line += f" Artifacts: {available}/{len(a['artifacts'])} available."
+    if (today - started).days >= a["weeks"] * 7:
+        line += " It has run its course: bring it to an end, one way or another."
+    elif still >= STILL_DAYS:
+        # The fact, not a to-do: what a still storyline means is hers to say.
+        line += f" Nothing has moved for {still} days."
+    return line
+
+
+def render(c, now=None, limit=1500, commands=True):
+    """Her running storylines with their pace, or the invitation to start one.
+
+    Every running storyline is shown, however long its words: a line is shortened
+    inside (LINE_CAPS) until the whole fits `limit`, and never dropped. `commands`
+    adds the two commands to the header, for a chat turn; a scheduled run's own
+    instructions already name them."""
     now = now or dt.datetime.now(_tz(c))
     cmd = _command(c)
     today = now.astimezone(_tz(c)).date()
@@ -356,50 +422,27 @@ def render(c, now=None, limit=1500):
             )
             + "]"
         )
-    lines = [
-        "[Storylines running in your life — they move in steps over weeks, a little at a "
-        f'time; record a step with `{cmd} beat --arc <id> --text "..."` (one a day at '
-        f'most) and end one with `{cmd} end --arc <id> --outcome resolved|dropped --text "..."`. '
-        "A next action is still pending and elapsed time never completes it; only a later dated "
-        "step or ending says it happened. Do not call it stalled or overdue unless its own line says so. "
-        "Use this privately; in an ordinary reply say the natural reason, not arc, field or record terminology.]"
-    ]
-    for a in running:
-        started = _day(a["started_on"])
-        week = max(1, (today - started).days // 7 + 1)
-        last = a["beats"][-1] if a["beats"] else None
-        still = max(0, (today - _day(last["on"] if last else a["started_on"])).days)
-        line = (
-            f'- "{a["title"]}" [id={a["id"]}] ({a["type"]}, week {week} of about '
-            f'{a["weeks"]}): {a["premise"]}'
+    head = (
+        "[Storylines running in your life: each moves in steps over weeks. A next action "
+        "stays pending until a later dated step or ending says it happened. Kept for you; "
+        "in a reply say the natural reason, not arc, field or record terms."
+        + (
+            f' A step: `{cmd} beat --arc <id> --text "..."` (one a day); an ending: '
+            '`end --arc <id> --outcome resolved|dropped --text "..."`.'
+            if commands
+            else ""
         )
-        if last:
-            line += f' Last step ({last["on"]}): {last["text"]}'
-            if last.get("result"):
-                line += f' Result ({last.get("result_type") or "progress"}): {last["result"]}'
-        if a.get("next_action"):
-            line += f' Next: {a["next_action"]}'
-        if a.get("obstacle"):
-            line += f' Obstacle: {a["obstacle"]}'
-        if a.get("artifacts"):
-            import companion_perspectives as perspectives
-
-            available = sum(
-                1
-                for ref in a["artifacts"]
-                if perspectives.resolve_artifact(c, ref)["available"]
-            )
-            line += f" Artifacts: {available}/{len(a['artifacts'])} available."
-        if (today - started).days >= a["weeks"] * 7:
-            line += " It has run its course: bring it to an end, one way or another."
-        elif still >= STILL_DAYS:
-            line += (
-                f" Nothing has moved for {still} days: a step forward, a setback or a "
-                "decision, when it fits today."
-            )
-        lines.append(line)
-    text = "\n".join(lines)
-    return text if len(text) <= limit else text[:limit].rsplit("\n", 1)[0]
+        + "]"
+    )
+    for caps in LINE_CAPS:
+        lines = [_line(c, a, today, caps) for a in running]
+        text = "\n".join([head, *lines])
+        if len(text) <= limit:
+            return text
+    # Still too long for a very small limit: each line keeps its beginning (title and
+    # id come first), so no storyline disappears.
+    room = max(60, (limit - len(head)) // max(1, len(lines)) - 1)
+    return "\n".join([head, *(_cut(line, room) for line in lines)])
 
 
 def main():

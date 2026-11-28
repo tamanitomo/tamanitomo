@@ -114,3 +114,72 @@ class TestThePace:
         assert "It has run its course" in scheduled
         assert "week 3 of about 2" in chat
         assert "It has run its course" in chat
+
+
+class TestEveryStorylineIsShown:
+    """A long first storyline used to push the rest out: lines were dropped whole to
+    fit the limit, and the header alone was all a run or a chat turn received."""
+
+    def long_pair(self, c):
+        first = arcs.start(
+            c,
+            "Restoring the old bicycle",
+            "A rusty frame from the shed, to be made rideable by spring. " * 5,
+            "project",
+            6,
+            now=NOW,
+        )["entry"]["id"]
+        arcs.beat(
+            c,
+            first,
+            "Stripped the chain and soaked the gears overnight in a tub of degreaser.",
+            now=day(1),
+            next_action="Find a replacement brake cable that fits the old levers. " * 7,
+            result="The gears came clean, but two teeth on the small cog are bent. "
+            * 15,
+            result_type="fictional",
+        )
+        second = begin(c, "Learning the wheel")
+        return first, second
+
+    def test_both_storylines_survive_the_limit(self, companion):
+        first, second = self.long_pair(companion)
+        text = arcs.render(companion, day(2))
+        assert len(text) <= 1500
+        assert first in text and second in text
+        assert '"Restoring the old bicycle"' in text and '"Learning the wheel"' in text
+        assert "Last step (2026-10-21)" in text
+
+    def test_a_tiny_limit_still_names_every_storyline(self, companion):
+        first, second = self.long_pair(companion)
+        text = arcs.render(companion, day(2), limit=500)
+        assert first in text and second in text
+
+    def test_scheduled_runs_get_them_without_the_commands(self, companion):
+        first, second = self.long_pair(companion)
+        scheduled = story.scheduled(companion, now=day(2))
+        assert first in scheduled and second in scheduled
+        assert "companion_arcs.py" not in scheduled
+        parts, _ = story.chat_parts(companion, 4000, now=day(2))
+        chat = "\n".join(text for _, text in parts)
+        assert first in chat and second in chat and "beat --arc <id>" in chat
+
+    def test_a_still_storyline_reads_as_a_fact(self, companion):
+        ident = begin(companion)
+        arcs.beat(companion, ident, "First class.", now=day(1))
+        text = arcs.render(companion, day(9))
+        assert "Nothing has moved for 8 days." in text
+        assert "when it fits today" not in text
+
+    def test_a_broken_storyline_ledger_costs_only_the_section(
+        self, companion, monkeypatch
+    ):
+        begin(companion)
+
+        def boom(*_a, **_k):
+            raise RuntimeError("bad row")
+
+        monkeypatch.setattr(arcs, "render", boom)
+        assert "Storylines running" not in story.scheduled(companion)
+        parts, _ = story.chat_parts(companion, 4000)
+        assert not any("Storylines running" in text for _, text in parts)
