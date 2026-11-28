@@ -813,6 +813,29 @@ class SayingItAgainTests(unittest.TestCase):
                 "I followed a small curiosity about clocks this morning, it was fun."
             )
 
+    def test_the_same_lead_twice_in_a_day_is_refused(self):
+        self.said(
+            "Caught the early ferry, and the whole deck smelled of salt.",
+            1.5 / 24,
+        )
+        with self.assertRaisesRegex(
+            ValueError, "began a message the same way at 10:30"
+        ):
+            self.queue(
+                "Robin, caught the early ferry back from the island at dawn. Worth the cold."
+            )
+
+    def test_the_same_lead_the_next_day_is_fine(self):
+        self.said(
+            "Caught the early ferry, and the whole deck smelled of salt.",
+            13 / 24,
+        )
+        self.assertTrue(
+            self.queue(
+                "Caught the early ferry back from the island at dawn. Worth the cold."
+            )["written"]
+        )
+
 
 class UnconfirmedPhotoTests(unittest.TestCase):
     """A photo whose upload timed out usually arrived; she must not read it as unsent."""

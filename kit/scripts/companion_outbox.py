@@ -109,6 +109,15 @@ OPENER_WORDS = 3
 OPENER_REPEATS = 3
 OPENER_WINDOW = 10
 EARLIER_SHOWN = 8
+# The same opening twice in one stretch of a day. Two captions a little apart that begin
+# with the same few words can share too few words overall to count as the same message,
+# and still read as a repeat.
+LEAD_WORDS = 4
+LEAD_HOURS = 12
+# What a message may start with before what it says: a greeting, an interjection, a name.
+GREETINGS = frozenset(
+    "good morning afternoon evening night hey hi hello oh so okay ok well".split()
+)
 
 
 def _tz(c):
@@ -290,6 +299,21 @@ def _opener(body):
     return " ".join(words[:OPENER_WORDS]) if len(words) >= OPENER_WORDS else ""
 
 
+def _bare_words(body, names=frozenset()):
+    """Its words after any greeting and names it starts with."""
+    words = re.findall(r"[\w'’]+", str(body or "").casefold())
+    while words and (words[0] in GREETINGS or words[0] in names):
+        words = words[1:]
+    return words
+
+
+def _lead(body, names=frozenset()):
+    """How a message begins once it gets going: its first LEAD_WORDS words after any
+    greeting or name, for a message long enough to have a lead at all."""
+    words = _bare_words(body, names)
+    return " ".join(words[:LEAD_WORDS]) if len(words) >= LEAD_WORDS + 2 else ""
+
+
 def _said(history, now, tz):
     """(when, entry) for what she sent, or still has on its way, in the window."""
     out = []
@@ -333,6 +357,16 @@ def repeats(c, body, now=None, history=None):
                 return (
                     f"you already said nearly this on {at.astimezone(tz):%a %d %b}: "
                     f'"{entry.get("body", "")[:120]}". Say something new, or nothing.'
+                )
+    lead = _lead(body, names)
+    if lead:
+        for at, entry in reversed(said):
+            if now - at > dt.timedelta(hours=LEAD_HOURS):
+                break
+            if _lead(entry.get("body"), names) == lead:
+                return (
+                    f"you began a message the same way at {at.astimezone(tz):%H:%M}: "
+                    f'"{entry.get("body", "")[:80]}". Say it another way, or say something new.'
                 )
     opener = _opener(body)
     if opener and len(body.split()) >= 8:
