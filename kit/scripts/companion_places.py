@@ -307,6 +307,15 @@ def resolve(c, data, previous, location):
                 ),
                 None,
             )
+            venue = None if on_plan else _venue_named(rows, spec["name"])
+            if venue:
+                # A room is added for good, so a cafe's name would become a room of
+                # her home and the two would be confused from then on.
+                raise ValueError(
+                    f'"{spec["name"]}" is the name of a place you go ({venue["name"]}, '
+                    f'"place": "{venue["id"]}"). If you are there, say that place; if it '
+                    "is a room of your home, give the room a name of its own."
+                )
             if not on_plan:
                 writes.append(("room", spec))
             out["room"] = on_plan["name"] if on_plan else spec["name"]
@@ -321,6 +330,19 @@ def resolve(c, data, previous, location):
             "rooms belong to your home; record a part of another place as a detail"
         )
     return {"place": place}, writes
+
+
+def _bare(name):
+    name = re.sub(r"\s+", " ", str(name or "")).strip().casefold()
+    return name[4:] if name.startswith("the ") else name
+
+
+def _venue_named(rows, name):
+    """The venue whose name this is (without "the", any case), or None."""
+    want = _bare(name)
+    return next(
+        (p for p in rows if p["id"] != HOME_ID and _bare(p["name"]) == want), None
+    )
 
 
 def _where_message(rows, home_row, before, location, moved=True):
@@ -358,32 +380,135 @@ def record_writes(c, writes, now):
             add_room(c, payload, now)
 
 
-def render(c, limit=1800):
+# How much of a place's own words the list carries, widest first: (description, a
+# room's description, how many details, each detail). The list used to be cut at its
+# limit by dropping whole places from the end, so the seventh place she went to was
+# hidden from every run; now each place is shortened before any is left out.
+RENDER_CAPS = (
+    (700, 240, 6, 200),
+    (160, 80, 3, 100),
+    (90, 40, 2, 70),
+    (50, 0, 1, 50),
+    (0, 0, 0, 0),
+)
+VISIT_DAYS = 60
+# Days with a visit before a place is one she is a regular at.
+REGULAR_VISITS = 5
+
+
+def _cut(value, limit):
+    value = re.sub(r"\s+", " ", str(value or "")).strip()
+    if limit <= 0:
+        return ""
+    if len(value) <= limit:
+        return value
+    return value[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(",;:—- ") + "…"
+
+
+def visits(c, now=None, days=VISIT_DAYS):
+    """{place id: (days she was there, the last of them)} over the last `days`, from her
+    presence records (awake ones, by the place each names). {} when unreadable."""
+    try:
+        import companion_presence as presence
+
+        now = now or dt.datetime.now(_tz(c))
+        since = now - dt.timedelta(days=days)
+        seen = {}
+        for row in presence.events(c):
+            at = dt.datetime.fromisoformat(str(row["recorded_at"]))
+            at = at if at.tzinfo else at.replace(tzinfo=dt.timezone.utc)
+            if at > now:
+                continue
+            if at < since:
+                break
+            state = row.get("state") or {}
+            place = state.get("place")
+            if place and not state.get("asleep"):
+                seen.setdefault(place, set()).add(at.astimezone(_tz(c)).date())
+        return {p: (len(d), max(d)) for p, d in seen.items()}
+    except Exception:  # noqa: BLE001 -- the counts are a courtesy, never the list
+        return {}
+
+
+def _here(c):
+    try:
+        import companion_presence as presence
+
+        return ((presence.current(c) or {}).get("state") or {}).get("place") or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _visit_note(p, count, today):
+    days, last = count
+    if not days or p["id"] == HOME_ID:
+        return ""
+    gap = (today - last).days
+    when = "today" if gap == 0 else "yesterday" if gap == 1 else f"{last:%a %d %b}"
+    note = f" ({days} day{'s' if days != 1 else ''} here lately, last {when}"
+    if days >= REGULAR_VISITS:
+        note += "; you are a regular"
+    return note + ")"
+
+
+def render(c, limit=1800, now=None):
+    """Her places for a context or a run: home first, then where she is, then where
+    she goes most. Every place keeps its id and name; descriptions shorten to fit."""
     rows = places(c)
     if not rows:
         return ""
-    lines = []
-    for p in rows:
-        head = (
-            f"[{p['id']}] {p['name']}"
-            + (" (your home)" if p["id"] == HOME_ID else "")
-            + f": {p['description']}"
-        )
-        lines.append("- " + head)
-        if p.get("rooms"):
-            lines.append(
-                "  Rooms: "
-                + "; ".join(
-                    f"{r['name']}"
-                    + (f" — {r['description']}" if r["description"] else "")
-                    for r in p["rooms"]
-                )
+    now = now or dt.datetime.now(_tz(c))
+    today = now.astimezone(_tz(c)).date()
+    count = visits(c, now)
+    here = _here(c)
+    order = {p["id"]: i for i, p in enumerate(rows)}
+    rows = sorted(
+        rows,
+        key=lambda p: (
+            p["id"] != HOME_ID,
+            p["id"] != here,
+            -count.get(p["id"], (0, None))[0],
+            order[p["id"]],
+        ),
+    )
+
+    def lines_for(caps):
+        described, room_cap, detail_count, detail_cap = caps
+        lines = []
+        for p in rows:
+            head = (
+                f"[{p['id']}] {p['name']}"
+                + (" (your home)" if p["id"] == HOME_ID else "")
+                + (f": {_cut(p['description'], described)}" if described else "")
+                + _visit_note(p, count.get(p["id"], (0, None)), today)
             )
-        if p["details"]:
-            lines.append("  " + "; ".join(p["details"][-6:]))
-    text = "\n".join(lines)
-    if len(text) <= limit:
-        return text
+            lines.append("- " + head)
+            if p.get("rooms"):
+                lines.append(
+                    "  Rooms: "
+                    + "; ".join(
+                        f"{r['name']}"
+                        + (
+                            f" — {_cut(r['description'], room_cap)}"
+                            if r["description"] and room_cap
+                            else ""
+                        )
+                        for r in p["rooms"]
+                    )
+                )
+            if p["details"] and detail_count:
+                lines.append(
+                    "  "
+                    + "; ".join(
+                        _cut(d, detail_cap) for d in p["details"][-detail_count:]
+                    )
+                )
+        return "\n".join(lines)
+
+    for caps in RENDER_CAPS:
+        text = lines_for(caps)
+        if len(text) <= limit:
+            return text
     return text[:limit].rsplit("\n", 1)[0] + "\n[+more — companion_places.py show]"
 
 

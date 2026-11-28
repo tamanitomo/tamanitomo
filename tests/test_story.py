@@ -948,3 +948,99 @@ class PlaceInPresenceTests(unittest.TestCase):
         )
         scene, _ = portrait.scene_block(self.c)
         self.assertIn("Larkin's Books: Two narrow floors.", scene)
+
+
+class EveryPlaceStaysVisibleTests(unittest.TestCase):
+    """Her whole world in a run: no place is dropped to fit, the ones she goes to
+    most come first with how often she has been, and a room is never a venue's name."""
+
+    def setUp(self):
+        import companion_presence as presence
+
+        self.presence = presence
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.c = companion(self.tmp.name)
+        presence.update_wardrobe(
+            self.c, [{"id": "jeans", "description": "blue jeans", "use": "day"}]
+        )
+        self.now = at(5, 9)
+        places.add(
+            self.c,
+            {
+                "home": True,
+                "description": "A small flat over a bakery, " * 6,
+                "rooms": ["Kitchen=narrow, yellow tiles", "Bedroom=a skylight"],
+            },
+            self.now,
+        )
+        self.ids = [
+            places.add(
+                self.c,
+                {
+                    "name": f"Venue {n}",
+                    "description": f"Place number {n}. " + "x " * 120,
+                },
+                self.now,
+            )["entry"]["id"]
+            for n in range(1, 8)
+        ]
+
+    def test_eight_places_all_appear_in_a_scheduled_run(self):
+        block = story.scheduled(self.c, now=self.now)
+        for ident in ["home", *self.ids]:
+            self.assertIn(f"[{ident}]", block)
+        self.assertNotIn("[+more", block)
+
+    def test_the_places_she_goes_to_come_first_with_their_visits(self):
+        step = 0
+        for back in range(5, -1, -1):
+            when = self.now - dt.timedelta(days=back)
+            current = self.presence.current(self.c)
+            self.presence.update(
+                self.c,
+                {
+                    "previous_id": current["id"] if current else None,
+                    "outfit": ["jeans"],
+                    "location": f"at venue seven {back}",
+                    "activity": f"visit {step}",
+                    "mood": "fine",
+                    "care": [],
+                    "transition": "walked over" if current else "",
+                    "text": "An ordinary visit.",
+                    "place": self.ids[-1],
+                },
+                when.replace(hour=11),
+            )
+            step += 1
+        text = places.render(self.c, 1500, now=self.now.replace(hour=20))
+        lines = [line for line in text.splitlines() if line.startswith("- [")]
+        self.assertTrue(lines[0].startswith("- [home]"))
+        self.assertTrue(lines[1].startswith(f"- [{self.ids[-1]}]"))
+        self.assertIn("6 days here lately", lines[1])
+        self.assertIn("you are a regular", lines[1])
+
+    def test_a_room_is_not_named_after_a_venue(self):
+        places.add(
+            self.c, {"name": "the Glasshouse", "description": "A cafe."}, self.now
+        )
+        current = self.presence.current(self.c)
+        with self.assertRaisesRegex(ValueError, "the name of a place you go"):
+            self.presence.update(
+                self.c,
+                {
+                    "previous_id": current["id"] if current else None,
+                    "outfit": ["jeans"],
+                    "location": "home, the glasshouse",
+                    "activity": "reading",
+                    "mood": "fine",
+                    "care": [],
+                    "text": "Reading.",
+                    "place": "home",
+                    "room": "Glasshouse",
+                },
+                self.now,
+            )
+        self.assertNotIn(
+            "Glasshouse", [r["name"] for r in places.home(self.c)["rooms"]]
+        )
