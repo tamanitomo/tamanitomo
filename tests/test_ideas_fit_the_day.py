@@ -71,10 +71,12 @@ def weather(c, feels, desc):
                 "description": desc,
                 "checked_at": NOW.isoformat(),
             }
-        )
+        ),
+        encoding="utf-8",
     )
     (folder / "weather.md").write_text(
-        f"Robinton: {desc}, {feels + 2}°C (feels like {feels}°C).\nToday 3-9°C.\n"
+        f"Robinton: {desc}, {feels + 2}°C (feels like {feels}°C).\nToday 3-9°C.\n",
+        encoding="utf-8",
     )
 
 

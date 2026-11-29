@@ -217,7 +217,9 @@ class TestInTouch:
         assert out.returncode == 0, out.stderr
         assert (
             "ines"
-            in json.loads((companion.life / life.CAST_FILE).read_text())["last_contact"]
+            in json.loads(
+                (companion.life / life.CAST_FILE).read_text(encoding="utf-8")
+            )["last_contact"]
         )
 
     def test_hearing_their_news_is_contact(self, companion):

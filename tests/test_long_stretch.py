@@ -102,6 +102,7 @@ def test_the_command_line_takes_how_much_longer(companion):
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["written"] is True

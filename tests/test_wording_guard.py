@@ -203,8 +203,8 @@ def test_the_pulse_command_asks_then_keeps(companion):
         "--text",
         TOLD,
     ]
-    first = subprocess.run(base, capture_output=True, text=True)
+    first = subprocess.run(base, capture_output=True, text=True, encoding="utf-8")
     assert first.returncode == 1 and '\\"anchor\\"' in first.stderr
-    second = subprocess.run(base, capture_output=True, text=True)
+    second = subprocess.run(base, capture_output=True, text=True, encoding="utf-8")
     assert second.returncode == 0, second.stderr
     assert '"anchor"' in json.loads(second.stdout)["wording"]

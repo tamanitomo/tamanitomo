@@ -12,6 +12,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import types
 import unittest
 from zoneinfo import ZoneInfo
 
@@ -116,6 +117,17 @@ class MediaKeepTests(unittest.TestCase):
         archive.update(self.c)
         archive.update(self.c)
         self.assertEqual(len(self.index()), 1)
+
+    def test_a_windows_path_is_found_with_either_separator(self):
+        # On Windows Hermes writes its cache paths with backslashes; before 3.67.2 such a message was skipped.
+        win = types.SimpleNamespace(home=r"C:\Users\Robin\.hermes")
+        back = r"C:\Users\Robin\.hermes\cache\images\img_0a1b2c3d.jpg"
+        fwd = "C:/Users/Robin/.hermes/image_cache/img_5e6f7a8b.jpg"
+        other = r"C:\Users\Robin\.hermes\secrets\token.jpg"
+        found = received._candidates(win, f"this {back} and {fwd}, not {other}")
+        self.assertEqual(found, [back, fwd])
+        wrapped = received._candidates(win, f"[Image attached at: {back}]")
+        self.assertEqual(wrapped, [back])
 
     def test_media_files_stay_out_of_git_but_the_index_is_tracked(self):
         p = self.photo("img_87654321.jpg")

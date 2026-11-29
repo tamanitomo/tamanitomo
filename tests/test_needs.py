@@ -564,6 +564,7 @@ class TestFeedsInPresence:
             + ["--feeds", "energy,fun", "--feeds", "social"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
         assert done.returncode == 0, done.stderr
         assert presence.current(companion)["state"]["feeds"] == [
@@ -575,6 +576,7 @@ class TestFeedsInPresence:
             base + ["continue", "--text", "Still here.", "--feeds", "affection"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
         )
         assert refused.returncode == 1 and "feeds" in refused.stderr
 
@@ -665,7 +667,8 @@ class TestTheSmallLuckTable:
             c = self.make(tmp_path, f"Nova{n}")
             (c.home / "state").mkdir()
             (c.home / "state" / "holidays-XX-2027.json").write_text(
-                json.dumps([{"date": holiday.isoformat(), "name": "A holiday"}])
+                json.dumps([{"date": holiday.isoformat(), "name": "A holiday"}]),
+                encoding="utf-8",
             )
             for day in tender + [holiday]:
                 roll = needs.luck(c, day)

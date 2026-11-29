@@ -70,10 +70,14 @@ def test_the_command_dates_a_note(companion, tmp_path):
         companion.life,
         {"title": "Kite", "note": "buy string", "noted_on": "2026-10-19"},
     )
-    saved = json.loads((companion.life / life.IDEAS_FILE).read_text())["added"][-1]
+    saved = json.loads((companion.life / life.IDEAS_FILE).read_text(encoding="utf-8"))[
+        "added"
+    ][-1]
     assert saved["noted_on"] == "2026-10-19"
     life.add_idea(companion.life, {"title": "Kite"})
-    saved = json.loads((companion.life / life.IDEAS_FILE).read_text())["added"][-1]
+    saved = json.loads((companion.life / life.IDEAS_FILE).read_text(encoding="utf-8"))[
+        "added"
+    ][-1]
     assert "noted_on" not in saved
 
 

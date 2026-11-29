@@ -24,6 +24,12 @@
   nothing effortful is offered and the easy ideas come first; in rain or cold nothing plainly outdoors unless what
   she has on suits the weather (the same reading as "Suits the weather now"), while ideas made for that weather stay;
   outdoor water waits for warmer days. One line says why the picks lean that way. Planning tomorrow is unchanged.
+- **On Windows, what the human sends is kept too.** Hermes writes its cache paths there with backslashes, and the
+  keeper of what the human sends (3.54.0) looked for forward slashes only, so on Windows nothing was kept. Either
+  separator counts now; whether a path really is a file in one of Hermes's caches is decided as before.
+- **Tests under strict encodings.** The tests' own file reads, writes and subprocess calls name UTF-8, as CI's
+  encoding check requires (one weather fixture was being written in the Windows code page). No change to how she
+  works.
 
 ## 3.67.1 — Her own notebook, her own past, her missing pages (2026-11-28)
 

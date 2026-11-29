@@ -58,11 +58,22 @@ def _tz(c):
     return archive._tz(c)
 
 
+# Either separator: on Windows Hermes writes its own paths with backslashes (3.67.2). A match that is not really a
+# cache path on this system is refused by _cache_kind, as before.
+_SEP = r"[\\/]"
+
+
+def _parts(path):
+    return _SEP.join(re.escape(p) for p in re.split(r"[\\/]", str(path)))
+
+
 def _bare(c):
     """Paths written without a wrapper (a direct child of one of the caches, Hermes's own file names)."""
-    home = re.escape(str(pathlib.Path(c.home)))
-    dirs = "|".join(re.escape(d) for d in sorted(CACHES, key=len, reverse=True))
-    return re.compile(rf"({home}/(?:{dirs})/[A-Za-z0-9][A-Za-z0-9._-]{{0,120}})")
+    home = _parts(pathlib.Path(c.home))
+    dirs = "|".join(_parts(d) for d in sorted(CACHES, key=len, reverse=True))
+    return re.compile(
+        rf"({home}{_SEP}(?:{dirs}){_SEP}[A-Za-z0-9][A-Za-z0-9._-]{{0,120}})"
+    )
 
 
 def _candidates(c, text):
@@ -130,7 +141,11 @@ def keep_records(c, records, tz=None, missing=False):
     import companion_archive as archive
 
     owner = [
-        r for r in records if r.speaker == "owner" and r.content and "/" in r.content
+        r
+        for r in records
+        if r.speaker == "owner"
+        and r.content
+        and ("/" in r.content or "\\" in r.content)
     ]
     if not owner:
         return {"kept": 0, "missing": 0}
@@ -185,7 +200,7 @@ def keep_records(c, records, tz=None, missing=False):
                 os.replace(part, dest)
                 if (base / ".gitignore").exists() is False or (
                     base / ".gitignore"
-                ).read_text() != GITIGNORE:
+                ).read_text(encoding="utf-8") != GITIGNORE:
                     atomic_write(base / ".gitignore", GITIGNORE)
                 _append(
                     index,

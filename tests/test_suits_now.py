@@ -95,10 +95,12 @@ def weather(c, feels, desc="sunny", age=0):
                 "description": desc,
                 "checked_at": (NOW - dt.timedelta(hours=age)).isoformat(),
             }
-        )
+        ),
+        encoding="utf-8",
     )
     (folder / "weather.md").write_text(
-        f"Robinton: {desc}, {feels + 3}°C (feels like {feels}°C).\nToday 5-12°C.\n"
+        f"Robinton: {desc}, {feels + 3}°C (feels like {feels}°C).\nToday 5-12°C.\n",
+        encoding="utf-8",
     )
 
 

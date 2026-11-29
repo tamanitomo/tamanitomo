@@ -66,7 +66,9 @@ def test_late_pages_lists_lived_days_without_a_page_oldest_first(companion):
     )
     archive = companion.soul_dir / "continuity" / "archive"
     archive.mkdir(parents=True)
-    (archive / "Lifelog-2026-11.md").write_text("## 2026-11-22\nOld page.\n")
+    (archive / "Lifelog-2026-11.md").write_text(
+        "## 2026-11-22\nOld page.\n", encoding="utf-8"
+    )
     out = life.late_pages(companion, "2026-11-29")
     assert [x["day"] for x in out["late"]] == ["2026-11-15", "2026-11-25"]
     assert out["more"] == 1  # 2026-11-27, next run
@@ -99,10 +101,10 @@ def test_templates_name_the_new_commands_and_they_resolve(companion):
     mapping = companion_render.mapping_for(companion)
     for key in ("WISHES_CMD", "CANON_CMD"):
         assert key in mapping
-    daily = (ROOT / "kit/templates/cron/daily.md.tmpl").read_text()
+    daily = (ROOT / "kit/templates/cron/daily.md.tmpl").read_text(encoding="utf-8")
     assert "late-pages" in daily and "{{WISHES_CMD}}" in daily
-    assert (
-        "{{WISHES_CMD}}" in (ROOT / "kit/templates/cron/autonomy.md.tmpl").read_text()
+    assert "{{WISHES_CMD}}" in (ROOT / "kit/templates/cron/autonomy.md.tmpl").read_text(
+        encoding="utf-8"
     )
-    weekly = (ROOT / "kit/templates/cron/weekly.md.tmpl").read_text()
+    weekly = (ROOT / "kit/templates/cron/weekly.md.tmpl").read_text(encoding="utf-8")
     assert "{{CANON_CMD}}" in weekly and "cover both weeks" in weekly

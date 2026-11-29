@@ -51,7 +51,10 @@ def test_a_wish_and_a_friction_are_kept_and_closed(companion):
     )
     wishes.close(companion, b["entry"]["id"], "done", "new kettle", NOW)
     assert [r["id"] for r in wishes.entries(companion)] == [a["entry"]["id"]]
-    rows = [json.loads(x) for x in wishes.path_for(companion).read_text().splitlines()]
+    rows = [
+        json.loads(x)
+        for x in wishes.path_for(companion).read_text(encoding="utf-8").splitlines()
+    ]
     assert {r["kind"] for r in rows} == {"wish", "friction", "wish_update"}
     with pytest.raises(ValueError):
         wishes.add(companion, "complaint", "x", NOW)
