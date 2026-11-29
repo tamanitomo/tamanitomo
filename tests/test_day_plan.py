@@ -5,6 +5,7 @@ import json
 import pathlib
 import subprocess
 import sys
+import types
 from unittest.mock import patch
 
 import pytest
@@ -82,6 +83,36 @@ def night(c, start, end):
     )
 
 
+def plan_at(c, at, monkeypatch, capsys, *args):
+    """`plan-tomorrow` as the command runs it, with its clock pinned to `at`. Which day
+    "tomorrow" is depends on the hour: until four in the morning she is still in the
+    day she went to bed on. Read off the real clock, these tests failed every night
+    between midnight and four (UTC)."""
+
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at.astimezone(tz) if tz else at
+
+    shim = types.SimpleNamespace(
+        **{k: getattr(dt, k) for k in dir(dt) if not k.startswith("__")}
+    )
+    shim.datetime = Clock
+    monkeypatch.setattr(life, "dt", shim)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["companion_life.py", "--home", str(c.home), "plan-tomorrow", *args],
+    )
+    capsys.readouterr()
+    life.main()
+    return json.loads(capsys.readouterr().out)
+
+
+EVENING = DAY + dt.timedelta(hours=21)
+TOMORROW = (DAY + dt.timedelta(days=1)).date()
+
+
 def run_life(c, *args):
     out = subprocess.run(
         [sys.executable, str(ROOT / "kit/scripts/companion_life.py"), "--home"]
@@ -148,12 +179,29 @@ class TestHerEveningPlan:
         assert [i["what"] for i in items] == ["swim", "lunch out"]
         assert out["not_planned"] == ["market overlaps something earlier"]
 
-    def test_a_new_intention_keeps_tomorrows_promise(self, companion):
-        tomorrow = dt.datetime.now(UTC).date() + dt.timedelta(days=1)
+    @pytest.mark.parametrize(
+        "at",
+        [
+            DAY + dt.timedelta(hours=9),
+            EVENING,
+            DAY + dt.timedelta(days=1, hours=1, minutes=30),
+        ],
+        ids=["morning", "evening", "after-midnight"],
+    )
+    def test_a_new_intention_keeps_tomorrows_promise(
+        self, companion, monkeypatch, capsys, at
+    ):
+        tomorrow = TOMORROW
         original = plan.add(companion, tomorrow, self.PROMISE)["items"][0]
-        out = run_life(
-            companion, "plan-tomorrow", "--intent", "A slow day with a long walk"
+        out = plan_at(
+            companion,
+            at,
+            monkeypatch,
+            capsys,
+            "--intent",
+            "A slow day with a long walk",
         )
+        assert out["date"] == tomorrow.isoformat()
         written = plan.read(companion, tomorrow)
         assert written["items"] == [original]
         assert written["intent"] == out["intent"]
@@ -161,9 +209,9 @@ class TestHerEveningPlan:
         assert shape["anchors"][0]["activity"] == self.PROMISE["what"]
 
     def test_an_anchor_on_a_promise_is_left_out_and_the_rest_is_planned(
-        self, companion, tmp_path
+        self, companion, tmp_path, monkeypatch, capsys
     ):
-        tomorrow = dt.datetime.now(UTC).date() + dt.timedelta(days=1)
+        tomorrow = TOMORROW
         promise = {**self.PROMISE, "start": "18:00", "end": "19:00"}
         kept = plan.add(companion, tomorrow, promise)["items"][0]
         anchors = tmp_path / "anchors.json"
@@ -177,9 +225,11 @@ class TestHerEveningPlan:
             ),
             encoding="utf-8",
         )
-        out = run_life(
+        out = plan_at(
             companion,
-            "plan-tomorrow",
+            EVENING,
+            monkeypatch,
+            capsys,
             "--intent",
             "A full day",
             "--anchors-file",
@@ -195,9 +245,9 @@ class TestHerEveningPlan:
         assert life.read_tomorrow_plan(companion.life)["intent"] == "A full day"
 
     def test_a_refused_plan_changes_neither_promise_nor_summary(
-        self, companion, tmp_path
+        self, companion, tmp_path, monkeypatch, capsys
     ):
-        tomorrow = dt.datetime.now(UTC).date() + dt.timedelta(days=1)
+        tomorrow = TOMORROW
         plan.add(companion, tomorrow, self.PROMISE)
         original = plan.read(companion, tomorrow)
         summary = life.save_tomorrow_plan(
@@ -209,9 +259,11 @@ class TestHerEveningPlan:
         anchors.write_text(
             json.dumps([{**self.PROMISE, "kind": "idea"}]), encoding="utf-8"
         )
-        out = run_life(
+        out = plan_at(
             companion,
-            "plan-tomorrow",
+            EVENING,
+            monkeypatch,
+            capsys,
             "--intent",
             "Maybe a film",
             "--anchors-file",
