@@ -571,7 +571,7 @@ def transition_text(data):
     return value.strip() if isinstance(value, str) else ""
 
 
-def update(c, data, now=None, dry_run=False):
+def update(c, data, now=None, dry_run=False, ask_wording=False):
     now = now or dt.datetime.now(ZoneInfo(c.timezone))
     if now.tzinfo is None:
         raise ValueError("Timezone required")
@@ -962,9 +962,23 @@ def update(c, data, now=None, dry_run=False):
                     + '. Add a top-level "transition" saying how you got from one to the '
                     "other. If nothing really changed, repeat the previous values word for word."
                 )
+        # Her words, not the tools': checked last, so a record refused for anything
+        # else has not used up the one time she is asked (see _wording).
+        try:
+            wording = _wording(
+                c, data, state, narrative, parent, now, ask_wording and not dry_run
+            )
+        except ValueError:
+            raise
+        except Exception:  # noqa: BLE001 -- a check, never the record
+            wording = ""
         # Everything above is validation; this is the only line that writes.
         if dry_run:
-            return {"written": False, "valid": True}
+            return {
+                "written": False,
+                "valid": True,
+                **({"wording": wording} if wording else {}),
+            }
         companion_places.record_writes(c, place_writes, now)
         if with_ids:
             companion_life.saw_people(
@@ -1007,6 +1021,8 @@ def update(c, data, now=None, dry_run=False):
         heads_up = ""
     if heads_up and isinstance(result, dict):
         result = {**result, "heads_up": heads_up}
+    if wording and isinstance(result, dict):
+        result = {**result, "wording": wording}
     return result
 
 
@@ -1043,6 +1059,137 @@ def bedtime_heads_up(state, previous=None):
         "Recorded asleep " + " and ".join(bits) + ". If that is really how the night "
         "began, leave it. If you meant to go to bed, record the change: pajamas (or "
         "whatever you sleep in) and the bedroom."
+    )
+
+
+# Her record is her day in her own words. A run explaining its routine choice wrote
+# the tools' word for a usual time into her record, and the next continuation read
+# it back as hers. The check is gentle: a model at the command line is told once,
+# with the plain alternative, and its next write from the same moment is kept
+# whatever it says, with a note. Any other caller only gets the note. Nothing here
+# may cost the record: a fault in the check, or no way to remember having asked,
+# and the write goes through.
+WORDING_FILE = ".wording-hint.json"
+_NOT_A_SHIP = "".join(
+    f"(?<!{w} )"
+    for w in (
+        "drop",
+        "dropped",
+        "dropping",
+        "weigh",
+        "weighed",
+        "weighing",
+        "cast",
+        "raise",
+        "boat's",
+        "ship's",
+        "news",
+    )
+)
+_TOOL_WORDING = tuple(
+    (re.compile(pattern, re.I), plain)
+    for pattern, plain in (
+        (r"\broutine[ -]windows?\b", "what you usually do around now"),
+        (
+            _NOT_A_SHIP + r"\banchors?\b",
+            "name the thing itself: dinner, the swim, the afternoon",
+        ),
+        (r"\bpre-?reads?\b", "what you know"),
+        (r"\bfingerprints?\b", ""),
+        (r"\bscene rules?\b", ""),
+        (
+            r"\b(?:morning|evening|wind-down|care|reflection|rhythm|hobby|workout|"
+            r"beach|swimming|overnight|awake|quiet-house)[ -]gates?\b",
+            "the step itself: teeth brushed, dressed",
+        ),
+        (
+            r"\b(?:this|that|next|last|previous|every|each|quiet) tick\b",
+            "now, this moment",
+        ),
+        (r"\bstate-[0-9a-f]{6,}\b", ""),
+        (r"\b(?:daily|weekly|intended)-\d+\b", "name the thing itself"),
+        (
+            r"\b(?:routine_choice|previous_id|activity_change|duration_minutes|"
+            r"private_stance|delay_reason|care_actions|wardrobe_additions)\b",
+            "",
+        ),
+        (r"(?<![\w-])--(?:anchor|decision|delay-reason|duration|spoke-to|feeds)\b", ""),
+    )
+)
+
+
+def tool_words(*texts):
+    """The tools' own words in these texts, each once, in order. Never raises."""
+    found = []
+    try:
+        for text in texts:
+            if not isinstance(text, str):
+                continue
+            for pattern, plain in _TOOL_WORDING:
+                for match in pattern.finditer(text):
+                    word = match.group(0)
+                    if word.casefold() not in (w.casefold() for w, _ in found):
+                        found.append((word, plain))
+    except Exception:  # noqa: BLE001 -- a check, never the record
+        return []
+    return found
+
+
+def _wording(c, data, state, narrative, parent, now, ask=False):
+    """'' when what she wrote is her own words, else a note that it was kept. With
+    `ask`, the first write from a moment that carries the tools' words is refused
+    once with the plain alternative; the next write from it is kept either way."""
+    before = (parent or {}).get("state") or {}
+    written = [
+        new
+        for new, old in (
+            (narrative, (parent or {}).get("text")),
+            (state.get("activity"), before.get("activity")),
+            (state.get("transition"), before.get("transition")),
+        )
+        if new and new != old
+    ]
+    found = tool_words(*written)
+    if not found:
+        return ""
+    words = ", ".join(f'"{w}"' for w, _ in found[:4])
+    kept = (
+        f"Kept as written, but {words} is the tools' wording, not your day's: "
+        "leave it out of the next one."
+    )
+    if not ask:
+        return kept
+    try:
+        path = c.life / WORDING_FILE
+        moment = str(data.get("previous_id"))
+        try:
+            asked = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            asked = {}
+        if isinstance(asked, dict) and asked.get("previous_id") == moment:
+            return kept
+        atomic_write(
+            path,
+            json.dumps(
+                {
+                    "previous_id": moment,
+                    "words": [w for w, _ in found[:4]],
+                    "at": now.isoformat(),
+                }
+            )
+            + "\n",
+        )
+    except Exception:  # noqa: BLE001 -- cannot remember asking: never refuse
+        return kept
+    plain = []
+    for _word, hint in found:
+        if hint and hint not in plain:
+            plain.append(hint)
+    raise ValueError(
+        f"Your record says {words}: that is the tools' wording, not your day's. "
+        + (f"Say it plainly ({'; '.join(plain)}) " if plain else "Leave it out ")
+        + "and run the same command again; nothing else in it is wrong. If you meant "
+        "it as written, run it again unchanged and it is kept."
     )
 
 
@@ -1196,6 +1343,7 @@ def continue_scene(
     reason="",
     feeds=None,
     spoke_to=None,
+    ask_wording=False,
 ):
     """Nothing has changed: the same scene, one short continuation.
 
@@ -1219,7 +1367,7 @@ def continue_scene(
     choice = _routine_choice(c, now, rec, anchor, decision, reason)
     if choice:
         rec["routine_choice"] = choice
-    return update(c, rec, now)
+    return update(c, rec, now, ask_wording=ask_wording)
 
 
 PROMISE_PREFIX = "promise-"
@@ -1342,6 +1490,7 @@ def transition_scene(
     with_=None,
     feeds=None,
     spoke_to=None,
+    ask_wording=False,
 ):
     """A real change. Only what changed is named; `update` still applies every rule."""
     now = now or dt.datetime.now(ZoneInfo(c.timezone))
@@ -1406,7 +1555,7 @@ def transition_scene(
     choice = _routine_choice(c, now, rec, anchor, decision, reason)
     if choice:
         rec["routine_choice"] = choice
-    return update(c, rec, now)
+    return update(c, rec, now, ask_wording=ask_wording)
 
 
 def last_confirmed(c):
@@ -1715,6 +1864,7 @@ def main():
             reason=args.reason,
             feeds=_feeds_arg(args.feeds),
             spoke_to=_feeds_arg(args.spoke_to),
+            ask_wording=True,
         )
     elif args.action == "transition":
         out = transition_scene(
@@ -1748,10 +1898,15 @@ def main():
             ),
             feeds=_feeds_arg(args.feeds),
             spoke_to=_feeds_arg(args.spoke_to),
+            ask_wording=True,
         )
     else:
         data = json.loads(args.file.read_text(encoding="utf-8"))
-        out = update(c, data) if args.action == "update" else update_wardrobe(c, data)
+        out = (
+            update(c, data, ask_wording=True)
+            if args.action == "update"
+            else update_wardrobe(c, data)
+        )
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
