@@ -1015,12 +1015,53 @@ def season_of(day):
     }[day.month]
 
 
-def suggest(root, day=None, count=6, now=None, season=""):
-    """A few ideas for a given day, weighted away from what she has just done.
+# How today is, when the caller knows it (companion_preread.idea_conditions): every
+# idea carries its effort and where it happens, and none of it was read, so an
+# effortful outing could be offered on a sick day and a long walk in the rain. Low
+# energy leaves out the effortful ideas and favours the easy ones; rain or cold
+# leaves out plain outdoor ones unless she is dressed for it, keeping those made for
+# the weather.
+OUTDOOR_SETTINGS = frozenset({"outdoors", "nature", "water"})
+OUTDOOR_TAGS = frozenset({"outdoors", "walking", "water"})
+WEATHER_MADE = re.compile(
+    r"\b(bad weather|whatever the weather|properly dressed|wrapped up|frost\w*|"
+    r"cold|snow\w*|rain\w*|winter)\b",
+    re.I,
+)
+
+
+def _fits(idea, conditions):
+    """The weight today gives an idea: 0 when it does not fit at all."""
+    tags = {str(t) for t in (idea.get("tags") or [])}
+    setting = str(idea.get("setting") or "")
+    effort = str(idea.get("energy") or "medium")
+    told = " ".join(
+        [str(idea.get(k) or "") for k in ("id", "title", "note")] + sorted(tags)
+    ).replace("-", " ")
+    wet, cold = bool(conditions.get("wet")), bool(conditions.get("cold"))
+    made = bool(WEATHER_MADE.search(told)) or (
+        str(idea.get("season")) == "winter" and not wet
+    )
+    weight = 1.0
+    if conditions.get("low_energy"):
+        weight *= {"high": 0.0, "medium": 0.35, "low": 1.5}.get(effort, 1.0)
+    outdoor = setting in OUTDOOR_SETTINGS or bool(tags & OUTDOOR_TAGS)
+    if outdoor and (wet or cold) and not conditions.get("dressed") and not made:
+        weight = 0.0
+    if setting == "water" and conditions.get("cool") and not made:
+        weight = 0.0
+    return weight
+
+
+def suggest(root, day=None, count=6, now=None, season="", conditions=None):
+    """A few ideas for a given day, weighted away from what she has just done, and
+    fitted to how today is when `conditions` says ({low_energy, wet, cold, cool,
+    dressed}; see _fits).
 
     Deterministic for a given companion and date, so the evening's suggestions do
     not reshuffle if anything asks twice.
     """
+    conditions = conditions if isinstance(conditions, dict) else {}
     day = day or dt.date.today()
     if isinstance(day, str):
         day = dt.date.fromisoformat(day)
@@ -1064,6 +1105,10 @@ def suggest(root, day=None, count=6, now=None, season=""):
             weight *= 1.4
         if done is None:
             weight *= 1.25
+        if conditions:
+            weight *= _fits(idea, conditions)
+            if weight <= 0:
+                continue
         scored.append((idea, weight))
     if not scored:
         return {
@@ -1092,10 +1137,18 @@ def suggest(root, day=None, count=6, now=None, season=""):
             (idea, weight * (0.4 if tags.intersection(idea.get("tags") or []) else 1.0))
             for idea, weight in pool
         ]
+    fitted = []
+    if conditions.get("low_energy"):
+        fitted.append("low energy")
+    if (conditions.get("wet") or conditions.get("cold")) and not conditions.get(
+        "dressed"
+    ):
+        fitted.append("wet" if conditions.get("wet") else "cold")
     return {
         "day": day.isoformat(),
         "season": season,
         "weekend": weekend,
+        **({"fitted": fitted} if fitted else {}),
         "suggestions": [
             {
                 "id": x["id"],

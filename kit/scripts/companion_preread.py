@@ -777,13 +777,19 @@ def day_ideas(c, now):
         cmd = terminal_python_command(
             pathlib.Path(__file__).with_name("companion_life.py"), "--home", c.home
         )
-        ideas = life.suggest(
+        try:
+            today = idea_conditions(c, now)
+        except Exception:  # noqa: BLE001 -- unknown: the ideas as before
+            today = {}
+        offer = life.suggest(
             c.life,
             now.date(),
             5,
             now,
             season=sensors.season_for(c, now),
-        ).get("suggestions", [])
+            conditions=today,
+        )
+        ideas = offer.get("suggestions", [])
         everyone = life.people_due(c.life, now.date(), 0)
         people = [p for p in everyone if p.get("due")][:3]
         unmet = [p for p in everyone if p.get("unmet")][:2]
@@ -810,6 +816,13 @@ def day_ideas(c, now):
         f"something of your own. When you actually do one, note it with `{cmd} chose --idea <id>` so it "
         "rotates out for a while.]"
     ]
+    fitted = [] if not ideas else offer.get("fitted") or []
+    if fitted:
+        lines.append(
+            "[Picked for how today is: "
+            + "; ".join(FITTED.get(f, f) for f in fitted)
+            + ".]"
+        )
     samey = lately_line(c, now)
     if samey:
         lines.append(samey)
@@ -875,6 +888,60 @@ def day_ideas(c, now):
             '"..." --cadence weekly|fortnightly|monthly`; after that they recur.]'
         )
     return "\n".join(lines)
+
+
+FITTED = {
+    "low energy": "you are low on energy, so nothing effortful",
+    "wet": "it is wet out, so nothing plainly outdoors unless you dress for it",
+    "cold": "it is cold out, so nothing plainly outdoors unless you dress for it",
+}
+
+
+def idea_conditions(c, now, scene=None):
+    """How today is, for the ideas it offers (companion_life.suggest): low energy from
+    her needs or a day she is unwell, and the weather with whether what she has on
+    suits it (the same signals as "Suits the weather now"). {} when nothing is known,
+    and on any fault: the ideas are a section, never the run."""
+    out = {}
+    try:
+        if c.bars:
+            import companion_needs
+
+            needs = companion_needs.compute(c, now)
+            energy = (needs.get("needs") or {}).get("energy") or {}
+            unwell = any(
+                row.get("kind") == "unlucky"
+                and any(str(k).startswith("energy") for k in (row.get("effect") or {}))
+                for row in [needs.get("luck") or {}, *(needs.get("going_on") or [])]
+            )
+            if energy.get("low") or unwell:
+                out["low_energy"] = True
+    except Exception:  # noqa: BLE001 -- unknown energy offers as before
+        out = {}
+    try:
+        import companion_lifestyle as lifestyle
+        import companion_presence
+
+        weather = lifestyle._weather_now(c, now)
+        if not weather:
+            return out
+        feels, wet = weather
+        cold = feels <= lifestyle.COLD_C
+        out.update(wet=bool(wet), cold=cold, cool=feels <= lifestyle.COOL_C)
+        scene = scene or companion_presence.current(c)
+        worn = " ".join(
+            lifestyle._text_of(i if isinstance(i, dict) else {"id": i})
+            for i in ((scene or {}).get("state") or {}).get("outfit") or []
+        )
+        warm = bool(lifestyle.WARM.search(worn)) and not (
+            cold and lifestyle.SUMMER.search(worn)
+        )
+        out["dressed"] = (not cold or warm) and (
+            not wet or bool(lifestyle.RAIN.search(worn))
+        )
+    except Exception:  # noqa: BLE001 -- unknown weather offers as before
+        return {k: v for k, v in out.items() if k == "low_energy"}
+    return out
 
 
 def _drifting(life, person, now):

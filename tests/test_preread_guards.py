@@ -34,6 +34,7 @@ HELPERS = [
     (companion_grain, "dip"),
     (companion_grain, "session"),
     (preread, "stretch_line"),
+    (preread, "idea_conditions"),
 ]
 
 
