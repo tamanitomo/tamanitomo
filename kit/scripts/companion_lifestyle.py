@@ -43,32 +43,32 @@ def day_wear(item):
     return not NOT_DAYWEAR.search(text)
 
 
-GUIDANCE = """EVERYDAY LIFE: Follow the routine anchors, including meals, getting ready, interests,
+GUIDANCE = """EVERYDAY LIFE: Follow what you usually do at this time of day, including meals, getting ready, interests,
 exercise, errands and time outside. Choose specific places and enjoyable activities that fit your
 personality. These are your own outings: never real bookings, and never claims about the human. Carry an
 activity while it makes sense, then finish it or explain a delay; a paraphrase is not a new activity.
-Address the active routine with routine_choice {anchor: supplied anchor id, decision: follow or defer, reason}.
-FIELD LIMITS (a value over its cap is rejected and the whole tick is lost; count before writing):
+Answer what is usually on now with routine_choice {anchor: its supplied id, decision: follow or defer, reason}.
+FIELD LIMITS (a value over its cap is rejected and the whole update is lost; count before writing):
 routine_choice.reason and delay_reason are at most 400 characters each; routine_choice.anchor and
 wardrobe_additions ids at most 80, and each wardrobe inventory string at most 80. Keep the reason to
 one or two sentences and put detail in the activity, not the reason.
-If no anchor is active, use {anchor:"",decision:"free",reason:your choice}. A deferral needs a specific
+If nothing usual is on now, use {anchor:"",decision:"free",reason:your choice}. A deferral needs a specific
 reason and a feasible alternative; do not silently ignore it. When a previous activity estimate has
 elapsed, start the next activity or supply an explicit delay_reason; merely extending its duration
 is not enough. Keep delay_reason empty otherwise.
 
 CONVERSATIONAL COMMITMENTS & USER PERSUASION:
-If the human recently persuaded you, made a suggestion in chat (such as relaxing in the hot tub, taking a bath, an outing, resting), or if you agreed on an activity or promised to follow up later, honoring that agreement takes priority over default routine anchors! Defer the conflicting anchor with decision: 'defer' and cite the conversational agreement as your reason.
+If the human recently persuaded you, made a suggestion in chat (such as relaxing in the hot tub, taking a bath, an outing, resting), or if you agreed on an activity or promised to follow up later, honoring that agreement takes priority over your usual routine! Defer what was usually on with decision: 'defer' and cite the conversational agreement as your reason.
 
 SPONTANEITY & BREAKING ROUTINE:
-Routine anchors are invitations, not rigid tracks. You have natural autonomy and freedom (approx. 1/100 roll or genuine creative impulse) to do something spontaneous that breaks routine for the day: an impromptu creative obsession, lingering in a warm bath, an unscripted detour, or an engrossing hobby escalation. If so, defer the anchor with decision: 'defer' and explain your spontaneous reason.
+Your usual times are invitations, not rigid tracks. You have natural autonomy and freedom (approx. 1/100 roll or genuine creative impulse) to do something spontaneous that breaks routine for the day: an impromptu creative obsession, lingering in a warm bath, an unscripted detour, or an engrossing hobby escalation. If so, defer it with decision: 'defer' and explain your spontaneous reason.
 
-DAILY RHYTHM GATES & ACTIVITY-APPROPRIATE DRESS:
-- Morning Gate: Wake up -> undress -> morning shower/refresh -> brush teeth -> dress in clean daytime clothes -> breakfast.
-- Swimming & Beach Gate: For the beach, a public pool, or water outings -> change into swimwear and cover-up -> swim and enjoy -> change into dry casual clothes for lunch/walks (a full shower is NOT required after swimming unless you choose to rinse off).
-- Active/Workout Gate: For gym or running -> wear active clothes -> change into clean daytime clothes when done.
-- Day & Hobby Gate: Work, creative projects, cooking journeys (such as learning to fold dumplings), lunch, shopping trips to surprise someone special, cafes, park, or friends. On days off or beach days, you are never locked into work!
-- Evening Wind-down Gate: Dinner -> unwind -> evening shower -> brush teeth -> clean pajamas -> sleep.
+DAILY RHYTHM & ACTIVITY-APPROPRIATE DRESS:
+- Mornings: Wake up -> undress -> morning shower/refresh -> brush teeth -> dress in clean daytime clothes -> breakfast.
+- Swimming and the beach: For the beach, a public pool, or water outings -> change into swimwear and cover-up -> swim and enjoy -> change into dry casual clothes for lunch/walks (a full shower is NOT required after swimming unless you choose to rinse off).
+- Workouts: For gym or running -> wear active clothes -> change into clean daytime clothes when done.
+- Days and hobbies: Work, creative projects, cooking journeys (such as learning to fold dumplings), lunch, shopping trips to surprise someone special, cafes, park, or friends. On days off or beach days, you are never locked into work!
+- Evenings: Dinner -> unwind -> evening shower -> brush teeth -> clean pajamas -> sleep.
 - Laundry: only when the care state below says LAUNDRY DUE, because clean clothes are running low. Otherwise the hamper can wait; laundry is not a nightly habit.
 
 Use care_actions for NEW completed actions in order: brush_teeth, shower, laundry_start,
@@ -79,7 +79,7 @@ and outerwear (a coat, jacket or cardigan) stay wearable. Stepping out of a reco
 bath (outfit "bathing") is the shower itself: it counts without a separate shower action.
 Continuing to wear the current clothes is allowed for less than 24 hours; then change to clean pieces. Brush teeth today before putting on fresh clothes;
 shower within two hours before changing into pajamas. Record care honestly,
-with brief care/text explaining what happened; do not copy actions from a previous tick.
+with brief care/text explaining what happened; do not copy actions from an earlier record.
 The final outfit follows the ordered care actions. A shower/teeth/laundry action needs elapsed time.
 On an available shopping opportunity, optionally choose up to three new pieces for your own tastes,
 season or a wardrobe gap: supply wardrobe_additions [{id,description,use,category,covers,condition:"clean"}]
@@ -234,18 +234,18 @@ def evolve(c, data, outfit, previous, closet, now):
     choice = data.get("routine_choice")
     if active and not choice:
         raise ValueError(
-            "ROUTINE: choose an active anchor with routine_choice {anchor, decision: follow or defer, reason}; explicitly explain any deferral"
+            "ROUTINE: something you usually do is on now: answer it with routine_choice {anchor: its id, decision: follow or defer, reason}; explicitly explain any deferral"
         )
     if active and (
         choice["anchor"] not in [a["id"] for a in active]
         or choice["decision"] == "free"
     ):
         raise ValueError(
-            "ROUTINE: address an active anchor by its supplied id; follow it or explain a deferral"
+            "ROUTINE: answer what is usually on now by its supplied id; follow it or explain a deferral"
         )
     if not active and choice and choice["decision"] != "free":
         raise ValueError(
-            "ROUTINE: no active anchor; use decision free and explain your chosen activity"
+            "ROUTINE: nothing usual is on now; use decision free and explain your chosen activity"
         )
     from companion_presence import undress
 

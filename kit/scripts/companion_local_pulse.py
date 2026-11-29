@@ -285,9 +285,10 @@ def pulse(
 
         user = (
             companion_active.build(c, now)
-            + "\nRoutine anchors:\n"
+            + "\nWhat you usually do today (invitations, not attendance):\n"
             + json.dumps(
-                companion_life.routine(c.life, now, c.agent), ensure_ascii=False
+                preread.plain_routine(companion_life.routine(c.life, now, c.agent)),
+                ensure_ascii=False,
             )
             + "\n"
             + lifestyle.render(c, now, previous)
@@ -380,14 +381,14 @@ def pulse(
             "nothing in particular -- an ordinary day is a real answer and is better than "
             "inventing an outing. `intent` is one sentence in your own words. `theme` must be "
             'one of the listed names: pick the shape the day should take, or "custom" to keep '
-            "your ordinary anchors while still recording the intention. `outfit` is the clothes "
+            "your ordinary day while still recording the intention. `outfit` is the clothes "
             "you set out tonight, by id; leave out what you are sleeping in."
         )
     user += f"\nCHECKPOINT TO WRITE NOW: {phase}, local time {now.isoformat()}. The current record above is historical input. Reconsider its activity, time references, lighting and ongoing appliances against the elapsed time. Write this checkpoint, not another copy of the old scene."
     roll = (abs(hash((now.date().isoformat(), c.agent))) % 100) + 1
     if roll == 1:
-        user += f'\n★ SPONTANEITY ROLL: 1/100 roll triggered for today! You have natural freedom to take an unplanned detour, break your scheduled routine, follow an unexpected creative whim or leisurely impulse, and defer routine anchors (decision="defer") with your spontaneous reason.'
-    user += '\nAUTONOMY & USER INFLUENCE: If recent conversation with the human suggests an activity, or you agreed on something in chat, honoring that takes priority over routine anchors! Defer conflicting routine anchors (decision="defer") and fulfill what was agreed in chat.'
+        user += f'\n★ SPONTANEITY ROLL: 1/100 roll triggered for today! You have natural freedom to take an unplanned detour, break your scheduled routine, follow an unexpected creative whim or leisurely impulse, and defer what you usually do (decision="defer") with your spontaneous reason.'
+    user += '\nAUTONOMY & USER INFLUENCE: If recent conversation with the human suggests an activity, or you agreed on something in chat, honoring that takes priority over your usual routine! Defer what was usually on (decision="defer") and fulfill what was agreed in chat.'
     state = previous["state"]
     started = day.timestamp(state.get("started_at", previous["recorded_at"]))
     elapsed = (now - started).total_seconds() / 60

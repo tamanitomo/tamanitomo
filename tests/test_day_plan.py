@@ -483,7 +483,7 @@ class TestTheRoutineInAPreRead:
         import companion_preread
 
         text = companion_preread.preread(companion, at(9), job="pulse")
-        assert "[Routine anchors and interests" in text
+        assert companion_preread.ROUTINE_HEADING in text
         assert "routines_catalog" not in text and "beach-day" not in text
         assert "breakfast" in text
         assert "beach-day" in life.themes(companion.life)

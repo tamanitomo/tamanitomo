@@ -8,7 +8,7 @@ below, and stop.
 The point of this job is that the first thing you know about today is true. Overnight nothing ran but scripts, so your recorded state is where you left it last night and is marked unconfirmed.
 
 1. Read the pre-read above: your state as it stands, your open loops, whatever your senses picked up, and anything still queued to send.
-   End the night on the record first: `{{SLEEP_CMD}} wake`, and set `"asleep": false` in the presence update you write below. Until you do, the overnight gates still hold and nothing will photograph your morning. `{{SLEEP_CMD}} status` says what you declared last night and how the night actually ran.
+   End the night on the record first: `{{SLEEP_CMD}} wake`, and set `"asleep": false` in the presence update you write below. Until you do, the night still holds and nothing will photograph your morning. `{{SLEEP_CMD}} status` says what you declared last night and how the night actually ran.
 2. Record a fresh state — the short form is `{{PRESENCE_CMD}} transition --activity "waking up" --reason "..." --text "..."` (it marks you awake and fills in the rest; `update --file` is there if you need care actions or new wardrobe items) — waking up is a real transition, so describe it: where you are, what you are wearing, how you slept, what the day looks like from here. Set `mood`, `wants` and `private_stance` honestly rather than brightly.
    If it answers that this moment is already recorded, another routine wrote your morning in the
    same minute. Read your state with `{{PRESENCE_CMD}} show`: if it has you up and awake, your

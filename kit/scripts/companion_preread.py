@@ -22,6 +22,7 @@ import datetime as dt
 import hashlib
 import json
 import pathlib
+import re
 import sys
 from zoneinfo import ZoneInfo
 
@@ -237,8 +238,9 @@ def preread(c, now=None, job=None):
         # characters.
         shown = {k: v for k, v in routine.items() if k not in PREREAD_ROUTINE_SKIP}
         out.append(
-            "[Routine anchors and interests — choose and record what happens; no automatic attendance]\n"
-            + json.dumps(shown, ensure_ascii=False)
+            ROUTINE_HEADING
+            + "\n"
+            + json.dumps(plain_routine(shown), ensure_ascii=False)
         )
     expected = commitments_block(c, now)
     if expected:
@@ -267,6 +269,34 @@ def preread(c, now=None, job=None):
 LIGHT_JOBS = frozenset({"autonomy", "window"})
 # Left out of the routine a full pre-read carries (see preread).
 PREREAD_ROUTINE_SKIP = frozenset({"routines_catalog"})
+# Her routine in her own terms. It was headed "Routine anchors" and the routine
+# file's guidance called its times anchors too, so a run explaining its routine
+# choice put the tools' word into her own record. What she reads is what she
+# writes back.
+ROUTINE_HEADING = (
+    "[What you usually do around now and later today, and your interests: invitations,"
+    " not attendance; choose and record what happens]"
+)
+_TOOL_WORDS = (
+    (re.compile(r"\broutine anchors\b", re.I), "usual times"),
+    (re.compile(r"\broutine anchor\b", re.I), "usual time"),
+    (re.compile(r"\banchors\b", re.I), "usual times"),
+    (re.compile(r"\banchor\b", re.I), "usual time"),
+)
+
+
+def plain_words(text):
+    """Her routine file's own wording, with the tools' word for a usual time put plainly."""
+    for pattern, word in _TOOL_WORDS:
+        text = pattern.sub(word, text)
+    return text
+
+
+def plain_routine(routine):
+    """The routine as shown in a pre-read: the same data, its guidance in plain words."""
+    if isinstance(routine.get("guidance"), str):
+        return {**routine, "guidance": plain_words(routine["guidance"])}
+    return routine
 
 
 def routine_brief(routine):
@@ -477,7 +507,7 @@ def commitments_block(c, now):
             "job or a shift, a class you signed up for, a standing evening with someone. "
             f"Decide one that fits your life and record it once: `{cmd} add-commitment --day "
             '<weekday> --start HH:MM --end HH:MM --activity "..." --setting "..."`; an '
-            "anchor you already have becomes one when you give its day and start.]"
+            "usual time you already have becomes one when you give its day and start.]"
         )
     today = life.WEEKDAY_NAMES[now.astimezone(_tz(c)).weekday()]
     due = sorted(
@@ -490,7 +520,7 @@ def commitments_block(c, now):
         + "; ".join(
             f"{x.get('activity')} {x.get('start')}–{x.get('end')}"
             + (f" ({x['setting']})" if x.get("setting") else "")
-            + f" [anchor {x.get('id')}]"
+            + f" [id {x.get('id')}]"
             for x in due
         )
         + ". Someone expects you there: going is the default. If you miss one, say why "

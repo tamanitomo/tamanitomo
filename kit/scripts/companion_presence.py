@@ -1178,7 +1178,7 @@ def _routine_choice(c, now, rec, anchor="", decision="", reason=""):
             "reason": reason or f"still in the middle of {rec['activity']}",
         }
     raise ValueError(
-        "a routine anchor is active: pass --anchor one of "
+        "something you usually do is on now: pass --anchor one of "
         + ", ".join(ids)
         + " and --decision follow or defer"
     )
@@ -1604,7 +1604,9 @@ def main():
         default="",
         help="why the activity is running past its planned length",
     )
-    ct.add_argument("--anchor", default="", help="the routine anchor this answers")
+    ct.add_argument(
+        "--anchor", default="", help="the id of the usual time this answers"
+    )
     ct.add_argument("--decision", choices=("", "follow", "defer"), default="")
     ct.add_argument(
         "--reason", default="", help="why, when you are missing a commitment"

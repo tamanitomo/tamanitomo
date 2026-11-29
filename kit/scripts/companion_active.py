@@ -198,7 +198,7 @@ def recent_conversation(c, now=None):
             "A suggestion, invitation, or persuasion attempt is a proposal, not an agreement. "
             "You may accept, decline, or suggest another time, according to your own wishes and commitments. "
             "Honor activities you actually agreed to and follow-ups you promised; do not infer acceptance from the human's request alone. "
-            "An agreed change takes priority over a default routine anchor. Change existing commitments explicitly, with a reason; a new proposal does not cancel them."
+            "An agreed change takes priority over what you usually do at that time. Change existing commitments explicitly, with a reason; a new proposal does not cancel them."
         )
         return "\n".join(lines)
     except Exception:

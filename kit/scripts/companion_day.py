@@ -6,16 +6,16 @@ import hashlib
 import json
 
 GUIDANCE = """DAY CONTINUITY: Read previously / now / next and commitments before deciding.
-Evaluate the 5 contextual reflection gates:
+Ask yourself five things:
 1. What did I just do? (Prior activity, location, elapsed time, completed routine/care steps)
 2. What am I doing right now? (Current activity, physical setting, clothes, mood, duration)
 3. What will I do next? (Next tentative activity, logical progression)
-4. What should I do later? (Upcoming daily rhythm anchors, meals, hobbies, evening wind-down)
+4. What should I do later? (What I usually do later today, meals, hobbies, evening wind-down)
 5. What is on my calendar & commitments? (Timed commitments, promises to user, recent conversation agreements)
-Keep the current activity when it still makes sense; a quiet tick is one short continuation.
+Keep the current activity when it still makes sense; a quiet moment is one short continuation.
 Write duration_minutes as the estimated total length of the current activity, next as a tentative
 {activity, duration_minutes, reason} or null. Never claim an intention happened merely because time passed.
-FIELD LIMITS (a value over its cap is rejected and the whole tick is lost; count before writing):
+FIELD LIMITS (a value over its cap is rejected and the whole update is lost; count before writing):
 next.activity is a short phrase, at most 120 characters; next.reason at most 300; the top-level
 activity at most 120; each visual field at most 240; commitment title at most 160 and its reason at
 most 300. Put the detail in reason, never in activity.
@@ -32,7 +32,7 @@ location and an explained transition, not the previous living room. Props do not
 Preserve visual wording when nothing visible changes. Identity and wardrobe remain authoritative.
 Set activity_change to continue for rewording or a small step within the same activity; transition
 means genuinely starting a different activity. Do not reset the clock by renaming the same task.
-When the estimated duration has elapsed, reconsider next and routine anchors. Continue only with a
+When the estimated duration has elapsed, reconsider next and what you usually do now. Continue only with a
 specific reason for the delay, not another promise to finish soon. Ordinary outings are part of your
 own life and need no tools or travel evidence; real-world actions (bookings, purchases, messages to
 anyone else) are never taken to make them happen.
@@ -405,7 +405,7 @@ def render(state, now):
         )
     )
     lines.append(
-        "[4. What should I do later?] Later today: Check upcoming daily anchors, meals, hobbies, and evening wind-down."
+        "[4. What should I do later?] Later today: what you usually do later, meals, hobbies and the evening wind-down."
     )
     lines.append("[5. What is on my calendar & commitments?]")
     for item in state.get("commitments", []):

@@ -480,8 +480,8 @@ class TestHerScheduledRuns:
         assert (
             "kept by your day pulse" in free and "kept by your day pulse" not in pulse
         )
-        assert "[Routine anchors and interests" in pulse
-        assert "[Routine anchors and interests" not in free
+        assert companion_preread.ROUTINE_HEADING in pulse
+        assert companion_preread.ROUTINE_HEADING not in free
         assert len(free) < len(pulse)
 
     def test_a_fault_in_her_needs_never_costs_the_run(self, companion):
@@ -491,7 +491,7 @@ class TestHerScheduledRuns:
         with patch.object(needs, "compute", side_effect=IndexError("boom")):
             text = companion_preread.preread(companion, at(9), job="pulse")
         assert "Your needs" not in text
-        assert "[Routine anchors and interests" in text
+        assert companion_preread.ROUTINE_HEADING in text
 
 
 class TestFeedsInPresence:
