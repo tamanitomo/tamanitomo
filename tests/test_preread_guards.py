@@ -33,6 +33,7 @@ HELPERS = [
     (companion_grain, "lines"),
     (companion_grain, "dip"),
     (companion_grain, "session"),
+    (preread, "stretch_line"),
 ]
 
 

@@ -1753,15 +1753,15 @@ class OverdueFingerprintTests(AwakeFingerprintProseTests):
         later = preread.fingerprint(self.c, started + dt.timedelta(minutes=46 + 60))
         self.assertNotEqual(overdue, later, "and again each hour it carries on")
 
-    def test_an_ordinary_moment_is_left_alone_for_an_afternoon(self):
+    def test_an_ordinary_moment_is_left_alone_for_two_hours(self):
         first = preread.fingerprint(self.c, self.now + dt.timedelta(minutes=10))
         self.assertEqual(
             first,
-            preread.fingerprint(self.c, self.now + dt.timedelta(hours=2, minutes=50)),
+            preread.fingerprint(self.c, self.now + dt.timedelta(hours=1, minutes=50)),
         )
         self.assertNotEqual(
             first,
-            preread.fingerprint(self.c, self.now + dt.timedelta(hours=3, minutes=5)),
+            preread.fingerprint(self.c, self.now + dt.timedelta(hours=2, minutes=5)),
         )
 
     def test_its_own_estimate_decides_when_it_has_run_long(self):

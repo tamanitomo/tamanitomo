@@ -39,10 +39,21 @@ anyone else) are never taken to make them happen.
 Previously and started_at are supplied by code."""
 
 # How long a moment runs before it is looked at again, when the record gives no
-# estimate of its own: a bath, a shower or a towel is brief; anything else is given
-# an afternoon's length.
+# estimate of its own: a bath, a shower or a towel is brief; anything else gets two
+# hours. It was an afternoon (three hours), and with the house quiet nothing else
+# woke a run, so one quiet activity could fill an afternoon unseen, carried over
+# in the same words. Two hours is when anyone looks up from something. It costs one
+# more pulse and one more autonomy run per long moment that has no estimate, and a
+# moment with an estimate is looked at when that runs out.
 BRIEF_MINUTES = 45
-ORDINARY_MINUTES = 180
+ORDINARY_MINUTES = 120
+
+
+def brief_moment(state, closet=()):
+    """A bath, a shower, a towel or changing: a moment that is over in minutes."""
+    from companion_presence import undress
+
+    return undress(state, closet)[0] in ("bathing", "towel", "undressed")
 
 
 def expected_minutes(state, closet=()):
@@ -50,10 +61,7 @@ def expected_minutes(state, closet=()):
     minutes = state.get("duration_minutes")
     if isinstance(minutes, (int, float)) and minutes > 0:
         return minutes
-    from companion_presence import undress
-
-    brief = undress(state, closet)[0] in ("bathing", "towel", "undressed")
-    return BRIEF_MINUTES if brief else ORDINARY_MINUTES
+    return BRIEF_MINUTES if brief_moment(state, closet) else ORDINARY_MINUTES
 
 
 def schema_fields():
@@ -389,11 +397,17 @@ def render(state, now):
             lines.append(
                 f"ACTIVITY DUE FOR RECONSIDERATION: {elapsed:g} minutes elapsed. Choose the next activity or explain a concrete delay; do not restart this timer by paraphrasing."
             )
-        elif elapsed >= expected_minutes(state):
+        elif elapsed >= expected_minutes(state) and brief_moment(state):
             # With no estimate written, nothing said a shower begun mid-morning had
             # run long, and a run woken to look at it saw no reason to move.
             lines.append(
                 f"RUNNING LONG: {elapsed:.0f} minutes in, longer than a moment like this usually lasts. Decide what you are doing now: move on, or give a concrete reason you are still at it."
+            )
+        elif elapsed >= expected_minutes(state):
+            # Two hours into something ordinary is not a reason to stop it, only to
+            # say whether it goes on: staying is a real answer.
+            lines.append(
+                f"RUNNING LONG: {elapsed:.0f} minutes in, with no estimate of how long it takes. Decide what you are doing now: carry on and say how much longer (`continue --duration N`), or move on."
             )
     intent = state.get("next")
     lines.append(

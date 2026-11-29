@@ -183,6 +183,13 @@ def preread(c, now=None, job=None):
             f" {c.human}, not a reason to stop living: carry on with your evening, record it,"
             " and let the dispatcher hold anything you queue until morning.]"
         )
+    if not night.get("asleep"):
+        try:
+            stretch = stretch_line(c, now, scene)
+        except Exception:  # noqa: BLE001 -- a line, never the run
+            stretch = ""
+        if stretch:
+            out.append(stretch)
     needs = needs_block(c, now)
     if needs:
         out.append(needs.rstrip())
@@ -317,6 +324,66 @@ def routine_brief(routine):
         )
         + ("Later: " + "; ".join(later) + "." if later else "")
     ).strip()
+
+
+# How long she has been at it, once that is a while, and one thing that has changed.
+# With the house quiet the runs were few, and each carried the scene on in the last
+# one's words (the same small detail, the same mood, for hours), because nothing
+# said that time had passed. It never asks her to stop: staying is a real answer.
+LONG_STRETCH_MINUTES = 90
+SAME_MOOD_HOURS = 3
+
+
+def _clock(c, then, now):
+    local, today = then.astimezone(_tz(c)), now.astimezone(_tz(c)).date()
+    return f"{local:%H:%M}" if local.date() == today else f"{local:%a %H:%M}"
+
+
+def stretch_line(c, now, scene=None):
+    """'' unless she has been at the same thing a long while, or in the same mood for
+    hours; then how long, and a request for one concrete change. '' on any fault: a
+    pre-read that fails is a run that is skipped."""
+    try:
+        import companion_presence
+
+        scene = scene or companion_presence.current(c)
+        state = (scene or {}).get("state") or {}
+        if not state or state.get("asleep"):
+            return ""
+        began = dt.datetime.fromisoformat(str(state.get("started_at")))
+        if began.tzinfo is None:
+            began = began.replace(tzinfo=_tz(c))
+        minutes = int((now - began).total_seconds() // 60)
+        bits = []
+        if minutes >= LONG_STRETCH_MINUTES:
+            hours, rest = divmod(minutes, 60)
+            took = f"{hours} h {rest:02d} min" if hours else f"{rest} min"
+            bits.append(
+                f"At this for {took} now (since {_clock(c, began, now)}). Time has moved"
+                " on: when you record it, let one concrete thing be different from your"
+                " last update, such as how far along it is, the light, a stretch, a"
+                " refill, or stopping. Staying with it is fine."
+            )
+            if not state.get("duration_minutes"):
+                bits.append(
+                    "You have not said how long it takes: add `--duration N` to"
+                    " `continue` (how many more minutes)."
+                )
+        mood = state.get("mood")
+        if mood:
+            same = companion_presence._first_seen(
+                c, scene, lambda s: s.get("mood") == mood
+            )
+            if same.tzinfo is None:
+                same = same.replace(tzinfo=_tz(c))
+            if now - same >= dt.timedelta(hours=SAME_MOOD_HOURS):
+                bits.append(
+                    f"Your mood has read the same since {_clock(c, same, now)}; if it"
+                    " has moved, say how you feel now (`--mood`)."
+                )
+        return "[" + " ".join(bits) + "]" if bits else ""
+    except Exception:  # noqa: BLE001 -- a line, never the run
+        return ""
 
 
 def slept_since(c, last_human, now):

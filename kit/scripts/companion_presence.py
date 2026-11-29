@@ -1344,15 +1344,27 @@ def continue_scene(
     feeds=None,
     spoke_to=None,
     ask_wording=False,
+    more=None,
 ):
     """Nothing has changed: the same scene, one short continuation.
 
     An activity that has run past its planned length needs a `delay_reason` to
     carry on; without a way to give one here, an overrunning dinner forced the
     model out of the short form and into hand-writing the whole record.
+
+    `more` is how many more minutes she expects to be at it, from now. A moment
+    begun without an estimate kept none, so only the two-hour mark ever looked at
+    it again; said here, the estimate is the whole length so far plus what is left.
     """
     now = now or dt.datetime.now(ZoneInfo(c.timezone))
     rec = _carried_record(c, now)
+    if more and int(more) > 0:
+        began = current(c)["state"].get("started_at")
+        try:
+            so_far = (now - dt.datetime.fromisoformat(str(began))).total_seconds() / 60
+        except (TypeError, ValueError):
+            so_far = 0
+        rec["duration_minutes"] = max(1, min(1440, round(max(0, so_far) + int(more))))
     if mood:
         rec["mood"] = mood
     if asleep is not None:
@@ -1754,6 +1766,11 @@ def main():
         help="why the activity is running past its planned length",
     )
     ct.add_argument(
+        "--duration",
+        type=int,
+        help="how many more minutes you expect to be at it, from now",
+    )
+    ct.add_argument(
         "--anchor", default="", help="the id of the usual time this answers"
     )
     ct.add_argument("--decision", choices=("", "follow", "defer"), default="")
@@ -1865,6 +1882,7 @@ def main():
             feeds=_feeds_arg(args.feeds),
             spoke_to=_feeds_arg(args.spoke_to),
             ask_wording=True,
+            more=args.duration,
         )
     elif args.action == "transition":
         out = transition_scene(
