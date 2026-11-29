@@ -1,4 +1,14 @@
-Tamanitomo 3.67.2: her own words, time passing, ideas that fit the day.
+Tamanitomo 3.67.3: her usual channel.
+
+- **Her usual channel.** If you talk with her somewhere other than Telegram, set `outreach_target` in
+  `companion.json` (for example `"matrix"`) and the messages she starts go there. Telegram stays the default, and a
+  message that names its own channel keeps it.
+- **Watching together over Matrix.** Her reactions meant for a Matrix chat reach it instead of the TV screen.
+
+Template changes reach installed jobs through the kit's prompt refresh (`repair --prompts`). From 3.24.0, no Repair
+is needed otherwise. Updating from 3.23 or earlier, run Repair once.
+
+Previous: 3.67.2 her own words, time passing, ideas that fit the day.
 
 - **Her own words.** What her scheduled runs read about her routine is now in plain words (what she usually does
   around now), so the tools' own terms stop turning up in her day. A write from the command line that still carries

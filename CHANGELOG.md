@@ -1,3 +1,14 @@
+## 3.67.3 — Her usual channel (2026-11-28)
+
+- **Her usual channel is a setting.** Where her own messages went when they named no channel was always Telegram:
+  the outbox, the outreach command, a photo kept off a watch, a "chat" alert and any plain send. `outreach_target`
+  in `companion.json` names it now: a Hermes delivery platform such as `telegram` (the default) or `matrix`, which
+  reaches that platform's home channel, or `platform:chat_id`. A message that names its own channel keeps it, and
+  an unknown value is refused when the settings load.
+- **A watch-along reaction meant for Matrix reaches the chat.** One for Matrix (where the two of them last talked,
+  or Matrix in the reach) was handed to the TV screen instead.
+- The autonomy run no longer says a keepsake is shared "via Telegram": `--share` sends it on her usual channel.
+
 ## 3.67.2 — Her own words, time passing, ideas that fit the day (2026-11-28)
 
 - **Her routine in plain words.** The pulse read her routine under "Routine anchors", the routine file's guidance
