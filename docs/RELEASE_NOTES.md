@@ -27,6 +27,8 @@ Everything from 3.38.0 to 3.67.1 arrives with this release (the CHANGELOG has ea
 - **Photos.** An optional preset for intimate renders. Such photos only ever go to the chat, never to a wearable or a
   watch.
 - **Matrix.** A direct chat with you over Matrix counts as your own channel, like Telegram.
+- **Tests.** Three evening-plan tests no longer depend on the hour they run: they failed every night from midnight
+  to four in the morning UTC. No change to how she works.
 
 Template changes reach installed jobs through the kit's prompt refresh (`repair --prompts`). From 3.24.0, no Repair
 is needed otherwise. Updating from 3.23 or earlier, run Repair once.
