@@ -168,6 +168,12 @@ A whole `--set` batch is validated before any of it is written, so a rejected va
 config untouched rather than half-applied. Choosing **replies only** clears the daily allowance,
 since a companion that never writes first has nothing to spend.
 
+Where her own messages go when they name no channel is `outreach_target` in `companion.json`
+(3.67.3): a Hermes delivery platform such as `"telegram"` (the default) or `"matrix"`, which
+reaches that platform's home channel, or `"platform:chat_id"`. It covers her outbox, the outreach
+command, a photo kept off a watch, a `"chat"` alert and a watch-along reaction sent to the chat.
+An entry that names its own target keeps it, and the other platforms stay connected.
+
 The timezone is picked from a list rather than typed: US zones first with Eastern as the default,
 the currently-set zone next when it is not one of those, then **Somewhere else** drills into a
 region. An IANA name typed from memory is easy to get subtly wrong, and a wrong one misdates quiet

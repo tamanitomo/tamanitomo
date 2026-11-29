@@ -123,7 +123,7 @@ def verdict(c, entry, now):
     if outbox.held_until(entry, now):
         return {"action": "hold", "reason": f"not before {entry['not_before'][11:16]}"}
     try:
-        outbox.check_target(entry.get("target"), c.human)
+        outbox.check_target(entry.get("target"), c.human, outbox.default_target(c))
     except ValueError as exc:
         return {"action": "withhold", "reason": str(exc)}
     permission = c.may_send(entry.get("content", "text"))
@@ -224,9 +224,11 @@ def deliver(c, entry):
             if worn:
                 return worn
         body = f"MEDIA:{entry['media_path']}\n{body}"
-    target = entry.get("target") or "telegram"
+    target = entry.get("target") or outbox.default_target(c)
     if private and target == "watch":
-        target = "telegram"  # an intimate photo: the chat only, never a device
+        target = outbox.default_target(
+            c
+        )  # an intimate photo: the chat only, never a device
     if target == "watch":
         return device_send_result(c, entry)
     return hermes_send_result(c, body, target)
@@ -422,8 +424,9 @@ def _invoke(c, body, target):
     )
 
 
-def hermes_send_result(c, body, target="telegram"):
-    """One native Hermes send with this profile's own credentials, classified."""
+def hermes_send_result(c, body, target=None):
+    """One native Hermes send with this profile's own credentials, classified; no target: her usual channel."""
+    target = target or outbox.default_target(c)
     try:
         proc = _invoke(c, body, target)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -431,7 +434,7 @@ def hermes_send_result(c, body, target="telegram"):
     return classify(target, proc.returncode, proc.stdout, proc.stderr)
 
 
-def hermes_send(c, body, target="telegram"):
+def hermes_send(c, body, target=None):
     """(ok, detail): the older shape, kept for callers outside the outbox (the watch notifier)."""
     result = hermes_send_result(c, body, target)
     return result["outcome"] == "sent", result["detail"]

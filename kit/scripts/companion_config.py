@@ -363,6 +363,11 @@ class Companion:
     # Hard cap on unprompted messages per day, enforced by companion_outreach
     # without consulting a model. 0 means the user chose not to limit it.
     outreach_per_day: int = 3
+    # Where her own messages go when they name no channel (her outbox, the outreach command, a
+    # photo kept off a watch, a "chat" alert, a watch-along reaction to the chat): a Hermes
+    # delivery platform such as telegram or matrix, which reaches that platform's home channel,
+    # or platform:chat_id (3.67.3).
+    outreach_target: str = "telegram"
     # Where the human lives, in whatever form a weather service understands
     # ("Raleigh, NC"). Empty means the weather and daylight sensors stay silent
     # rather than guessing a location.
@@ -508,6 +513,24 @@ class Companion:
     models: dict = dataclasses.field(default_factory=dict)
 
     def __post_init__(self):
+        target = str(self.outreach_target or "").strip()
+        if target:
+            platform = target.split(":", 1)[0]
+            try:
+                from companion_outbox import PLATFORMS
+            except (
+                ImportError
+            ):  # the kit's scripts are not importable here: the shape alone
+                PLATFORMS = (platform,)
+            if (
+                len(target) > 80
+                or not re.fullmatch(r"[a-z][a-z0-9_]{1,19}(:\S{1,60})?", target)
+                or platform not in PLATFORMS
+            ):
+                raise ValueError(
+                    'outreach_target must be a chat platform such as "telegram" or "matrix",'
+                    " or platform:chat_id"
+                )
         if self.relationship_progression not in ("off", "subtle", "milestones"):
             raise ValueError(
                 "relationship_progression must be off, subtle, or milestones"

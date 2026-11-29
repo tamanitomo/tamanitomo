@@ -235,8 +235,11 @@ def charges_for(c, attempt):
     return found
 
 
-def send(c, message, reason="", target="telegram", now=None):
-    """Reserve and deliver through the profile's native Hermes CLI; never auto-retry."""
+def send(c, message, reason="", target=None, now=None):
+    """Reserve and deliver through the profile's native Hermes CLI; never auto-retry. No target: her usual channel."""
+    import companion_outbox as outbox
+
+    target = target or outbox.default_target(c)
     if not message or not message.strip():
         return {"allowed": False, "delivered": False, "reason": "Empty message"}
     result = claim(c, reason, now=now)
@@ -318,8 +321,8 @@ def main():
     )
     p.add_argument(
         "--to",
-        default="telegram",
-        help="Hermes delivery target (default: telegram home channel)",
+        default="",
+        help="Hermes delivery target (default: the companion's outreach_target, Telegram unless set)",
     )
     p.add_argument(
         "--ttl-hours",

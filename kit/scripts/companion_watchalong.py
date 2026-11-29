@@ -2084,11 +2084,13 @@ def to_device(c, text, buzz, surface, ident):
     return ",".join(device_send(c, text, buzz, surface, ident)[0])
 
 
-def to_chat(c, text, platform="telegram"):
+def to_chat(c, text, platform=None):
     """Right now through Hermes (`hermes send`), not the outbox: the outbox's dispatcher runs every five minutes,
     and a reaction five minutes late is about a different scene."""
     import companion_dispatch as dispatch
+    import companion_outbox as outbox
 
+    platform = platform or outbox.default_target(c)
     try:
         ok, _detail = dispatch.hermes_send(c, text, platform)
     except (
@@ -2120,8 +2122,8 @@ def deliver(c, now_playing, said):
                 "auto" if target == "watch" else "wearable",
                 ident,
             )
-        elif target == "telegram":
-            where = to_chat(c, said["say"])
+        elif target in ("telegram", "matrix"):  # 3.67.3: Matrix went to the TV screen
+            where = to_chat(c, said["say"], target)
         else:
             where = to_screen(c, now_playing, said["say"])
         if where:

@@ -81,9 +81,16 @@ TOUCH_CHARS = 60
 TOUCH_PER_HOUR = 6
 
 
-def check_target(value, human="the human"):
-    """'telegram' when absent; a platform or platform:chat_id when given; else refused."""
-    target = str(value or "").strip() or "telegram"
+def default_target(c):
+    """Where her messages go when they name no channel: the companion's outreach_target, Telegram unless set
+    (3.67.3: it was always Telegram, even for someone whose home channel is elsewhere).
+    """
+    return str(getattr(c, "outreach_target", "") or "").strip() or "telegram"
+
+
+def check_target(value, human="the human", default="telegram"):
+    """`default` when absent; a platform or platform:chat_id when given; else refused."""
+    target = str(value or "").strip() or default
     platform = target.split(":", 1)[0].lower()
     if target.lower() in DEVICE_TARGETS:
         return target.lower()
@@ -164,7 +171,9 @@ def queue(c, entry, now=None):
     ttl = entry.get("ttl_hours", DEFAULT_TTL_HOURS)
     if not isinstance(ttl, (int, float)) or not 0 < ttl <= 168:
         raise ValueError("ttl_hours must be a positive number of hours, at most a week")
-    target = check_target(entry.get("target"), getattr(c, "human", "the human"))
+    target = check_target(
+        entry.get("target"), getattr(c, "human", "the human"), default_target(c)
+    )
     buzz = str(entry.get("buzz") or "").lower()
     if target in DEVICE_TARGETS:
         if not getattr(c, "device_bridge_url", ""):
