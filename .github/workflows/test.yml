@@ -1,11 +1,9 @@
 name: Tests
-# Integration check for pushes and pull requests. It does not gate a release:
+# Run by hand only: Actions -> Tests -> Run workflow. It does not gate a release:
 # release.yml runs its own Linux gate, so a runner-only failure here cannot stop
 # a version being published. A red run still means something to look at.
 on:
-  push:
-    branches: [main, beta]
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

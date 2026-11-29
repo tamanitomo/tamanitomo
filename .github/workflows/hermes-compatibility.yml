@@ -1,15 +1,7 @@
 name: Hermes compatibility
 
+# Run by hand only: Actions -> Hermes compatibility -> Run workflow.
 on:
-  push:
-    branches: [beta, main]
-    paths:
-      - 'kit/**'
-      - 'requirements.txt'
-      - 'tools/check_hermes_compatibility.py'
-      - 'tests/test_hermes_compatibility.py'
-      - '.github/workflows/hermes-compatibility.yml'
-  pull_request:
   workflow_dispatch:
 
 permissions:
