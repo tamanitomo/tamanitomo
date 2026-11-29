@@ -1,3 +1,30 @@
+## 3.67.2 — Her own words, time passing, ideas that fit the day (2026-11-28)
+
+- **Her routine in plain words.** The pulse read her routine under "Routine anchors", the routine file's guidance
+  called its times anchors, the dress rules were "gates" and the field limits spoke of a "tick", so a run explaining
+  its routine choice put the tools' word into her own record. What the runs read now says what she usually does
+  around now and later today; a routine file's own guidance is shown in plain words; the dress rules are mornings,
+  workouts and evenings. The `--anchor` flag and the `routine_choice.anchor` key are unchanged. Autonomy no longer
+  explains its schedule as a fingerprint, and the morning no longer speaks of gates.
+- **A gentle check on her wording.** A presence write from the command line whose new text, activity or transition
+  carries the tools' wording (anchor, routine window, pre-read, fingerprint, scene rules, step gates, "this tick",
+  record and routine ids, field names, flags) is refused once with the plain alternative and the promise that the
+  same command sent again unchanged is kept; the next write from that moment is kept whatever it says, with a
+  `wording` note. Words carried from an older record are not held against her, and everyday senses (a garden gate,
+  dropping anchor) pass. Other callers and dry-run checks only get the note; any fault in the check lets the write
+  through.
+- **Long stretches show time passing.** Past an hour and a half at the same thing, the pre-read says how long she
+  has been at it and asks that one concrete thing be different in the record (how far along, the light, a stretch,
+  a refill, or stopping); staying with it is fine. A mood unchanged for three hours is named. A moment with no
+  estimate is asked for one: `continue --duration N` (minutes more, from now) sets it, and the pulse and autonomy
+  ask transitions for `--duration`. An ordinary moment with no estimate is looked at after two hours instead of three
+  (one more pulse and one more autonomy run per such moment), and at two hours the running-long line asks whether it
+  goes on rather than for a reason to stop.
+- **Today's ideas fit the day.** On a low-energy day (her energy need low, or an unlucky day that costs energy)
+  nothing effortful is offered and the easy ideas come first; in rain or cold nothing plainly outdoors unless what
+  she has on suits the weather (the same reading as "Suits the weather now"), while ideas made for that weather stay;
+  outdoor water waits for warmer days. One line says why the picks lean that way. Planning tomorrow is unchanged.
+
 ## 3.67.1 — Her own notebook, her own past, her missing pages (2026-11-28)
 
 - **Her notebook of wishes and frictions.** `companion_wishes.py` keeps, in her life folder (`wishes.jsonl`), what she
