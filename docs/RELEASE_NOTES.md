@@ -1,6 +1,24 @@
-Tamanitomo 3.67.1: her own notebook, her own past, her missing pages.
+Tamanitomo 3.67.2: her own words, time passing, ideas that fit the day.
 
-Everything from 3.38.0 to 3.67.1 arrives with this release (the CHANGELOG has each step). The highlights:
+- **Her own words.** What her scheduled runs read about her routine is now in plain words (what she usually does
+  around now), so the tools' own terms stop turning up in her day. A write from the command line that still carries
+  one is turned back once with the plain alternative; sent again unchanged, it is kept.
+- **Time passing.** After an hour and a half at the same thing she is told how long it has been and asked to let one
+  thing be different; staying with it is fine. A mood that has not moved in three hours is named, and
+  `continue --duration N` says how much longer something will take. A moment with no estimate is looked at after two
+  hours instead of three.
+- **Ideas that fit the day.** On a low-energy day nothing effortful is suggested; in rain or cold, plainly outdoor
+  ideas wait unless she is dressed for it (ideas made for that weather stay), and outdoor water waits for warmer
+  days. Planning tomorrow is unchanged.
+- **Windows.** Photos and files you send are kept on Windows too: their paths were missed there. The tests also pass
+  under strict text encodings.
+
+Template changes reach installed jobs through the kit's prompt refresh (`repair --prompts`). From 3.24.0, no Repair
+is needed otherwise. Updating from 3.23 or earlier, run Repair once.
+
+Previous: 3.67.1 her own notebook, her own past, her missing pages.
+
+Everything from 3.38.0 to 3.67.1 arrived with that release (the CHANGELOG has each step). The highlights:
 
 - **Watching together, for real.** She keeps the story as a film plays (a short note every two minutes, folded into
   "the story so far"), can glimpse a few frames with `watchalong_sight` on, catches up on the last stretch when you
