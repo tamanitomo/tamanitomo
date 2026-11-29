@@ -86,7 +86,9 @@ def add(c, kind, text, now=None):
     now = now or dt.datetime.now(_tz(c))
     kind = str(kind or "").strip().lower()
     if kind not in KINDS:
-        raise ValueError("kind is wish (something you wish for) or friction (something that feels off)")
+        raise ValueError(
+            "kind is wish (something you wish for) or friction (something that feels off)"
+        )
     text = " ".join(str(text or "").split())
     if not text:
         raise ValueError("say what it is, in your own words")
@@ -97,7 +99,12 @@ def add(c, kind, text, now=None):
     )
     if same:
         return {"written": False, "already": same["id"]}
-    ident = "wish-" + hashlib.sha256(f"{kind}|{text.casefold()}|{now.isoformat()}".encode()).hexdigest()[:12]
+    ident = (
+        "wish-"
+        + hashlib.sha256(
+            f"{kind}|{text.casefold()}|{now.isoformat()}".encode()
+        ).hexdigest()[:12]
+    )
     row = _append(
         c,
         {

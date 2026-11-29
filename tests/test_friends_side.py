@@ -46,7 +46,11 @@ def test_reach_outs_at_cadence_rates_one_a_day(companion):
 
 
 def test_an_answered_reach_out_is_gone_and_unanswered_lapses_after_a_day(companion):
-    day = next(d for d in DAYS if (life.reach_out(companion.life, d, "s") or {}).get("days_ago") == 0)
+    day = next(
+        d
+        for d in DAYS
+        if (life.reach_out(companion.life, d, "s") or {}).get("days_ago") == 0
+    )
     first = life.reach_out(companion.life, day, "s")
     nxt = day + dt.timedelta(days=1)
     later = life.reach_out(companion.life, nxt, "s")
@@ -90,13 +94,17 @@ def test_a_plan_with_them_sometimes_falls_through(companion):
     mondays = [d for d in DAYS if d.weekday() == 0]
     off = [d for d in mondays if life.cancelled(companion.life, d, "s")]
     assert 0 < len(off) / len(mondays) < 0.3
-    assert not any(life.cancelled(companion.life, d, "s") for d in DAYS if d.weekday() == 1)
+    assert not any(
+        life.cancelled(companion.life, d, "s") for d in DAYS if d.weekday() == 1
+    )
 
 
 def test_drifting_after_three_of_their_gaps():
     assert life.drifting({"cadence": "weekly", "days_since": 22}, NOW.date())
     assert not life.drifting({"cadence": "weekly", "days_since": 12}, NOW.date())
-    assert not life.drifting({"cadence": "monthly", "days_since_contact": 40}, NOW.date())
+    assert not life.drifting(
+        {"cadence": "monthly", "days_since_contact": 40}, NOW.date()
+    )
 
 
 def test_untold_news_only_in_the_runs_that_choose(companion):
@@ -104,7 +112,9 @@ def test_untold_news_only_in_the_runs_that_choose(companion):
     life.add_news(companion.life, ident, "Ivo got the allotment", NOW.date())
     pulse = life.friends_lines(companion, NOW, "pulse", said=[])
     auto = life.friends_lines(companion, NOW, "autonomy", said=[])
-    told = life.friends_lines(companion, NOW, "autonomy", said=["Ivo got an allotment!"])
+    told = life.friends_lines(
+        companion, NOW, "autonomy", said=["Ivo got an allotment!"]
+    )
     assert not any("not mentioned" in x for x in pulse)
     assert any("Ivo (Ivo got the allotment)" in x for x in auto)
     assert not any("not mentioned" in x for x in told)

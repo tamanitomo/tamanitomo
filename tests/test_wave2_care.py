@@ -3,7 +3,6 @@
 import companion_lifestyle as lifestyle
 import companion_presence as presence
 
-
 CLOSET = [
     {"id": "tee", "category": "day", "covers": "top", "description": "grey tee"},
     {"id": "jeans", "category": "day", "covers": "bottom", "description": "jeans"},

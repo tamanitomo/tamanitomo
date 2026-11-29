@@ -12,15 +12,60 @@ import companion_lifestyle as lifestyle
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 11, 20, 15, 0, tzinfo=UTC)
 CLOSET = [
-    {"id": "crop", "category": "day", "covers": "top", "description": "ribbed crop top"},
-    {"id": "hotpants", "category": "day", "covers": "bottom", "description": "booty shorts"},
-    {"id": "sweater", "category": "day", "covers": "top", "description": "cable sweater"},
-    {"id": "flannel", "category": "day", "covers": "top", "description": "flannel shirt"},
-    {"id": "jeans", "category": "day", "covers": "bottom", "description": "straight jeans"},
-    {"id": "puffer", "category": "outerwear", "covers": "top", "description": "puffer jacket"},
-    {"id": "mac", "category": "outerwear", "covers": "top", "description": "rain jacket"},
-    {"id": "boots", "category": "footwear", "covers": "none", "description": "ankle boots"},
-    {"id": "suit", "category": "active", "covers": "full", "description": "wool-trim swimsuit"},
+    {
+        "id": "crop",
+        "category": "day",
+        "covers": "top",
+        "description": "ribbed crop top",
+    },
+    {
+        "id": "hotpants",
+        "category": "day",
+        "covers": "bottom",
+        "description": "booty shorts",
+    },
+    {
+        "id": "sweater",
+        "category": "day",
+        "covers": "top",
+        "description": "cable sweater",
+    },
+    {
+        "id": "flannel",
+        "category": "day",
+        "covers": "top",
+        "description": "flannel shirt",
+    },
+    {
+        "id": "jeans",
+        "category": "day",
+        "covers": "bottom",
+        "description": "straight jeans",
+    },
+    {
+        "id": "puffer",
+        "category": "outerwear",
+        "covers": "top",
+        "description": "puffer jacket",
+    },
+    {
+        "id": "mac",
+        "category": "outerwear",
+        "covers": "top",
+        "description": "rain jacket",
+    },
+    {
+        "id": "boots",
+        "category": "footwear",
+        "covers": "none",
+        "description": "ankle boots",
+    },
+    {
+        "id": "suit",
+        "category": "active",
+        "covers": "full",
+        "description": "wool-trim swimsuit",
+    },
 ]
 
 
@@ -81,7 +126,10 @@ def test_silent_when_warm_or_dressed_or_stale(companion):
     weather(companion, 20)
     assert lifestyle.suits_now(companion, NOW, scene(["crop"]), CLOSET, {}) == ""
     weather(companion, 9)
-    assert lifestyle.suits_now(companion, NOW, scene(["sweater", "jeans"]), CLOSET, {}) == ""
+    assert (
+        lifestyle.suits_now(companion, NOW, scene(["sweater", "jeans"]), CLOSET, {})
+        == ""
+    )
     weather(companion, 9, age=5)
     assert lifestyle.suits_now(companion, NOW, scene(["crop"]), CLOSET, {}) == ""
 
@@ -89,7 +137,11 @@ def test_silent_when_warm_or_dressed_or_stale(companion):
 def test_rain_brings_the_rain_jacket_and_dirty_pieces_stay_out(companion):
     weather(companion, 17, desc="light rain")
     text = lifestyle.suits_now(
-        companion, NOW, scene(["crop"], place="home"), CLOSET, {"clothes": {"sweater": "dirty"}}
+        companion,
+        NOW,
+        scene(["crop"], place="home"),
+        CLOSET,
+        {"clothes": {"sweater": "dirty"}},
     )
     assert "for going out" in text and "wet" in text and "mac" in text
     assert "sweater" not in text

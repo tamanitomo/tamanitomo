@@ -1024,8 +1024,10 @@ def bedtime_heads_up(state, previous=None):
     wet = []
     for item in state.get("outfit") or []:
         ident = str(item.get("id") or "") if isinstance(item, dict) else str(item)
-        text = ident + " " + (
-            str(item.get("description") or "") if isinstance(item, dict) else ""
+        text = (
+            ident
+            + " "
+            + (str(item.get("description") or "") if isinstance(item, dict) else "")
         )
         if _WET.search(text.replace("-", " ").replace("_", " ")):
             wet.append(ident)

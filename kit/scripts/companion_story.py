@@ -272,7 +272,9 @@ def backstory_invitation(c, now, job=None):
     try:
         from zoneinfo import ZoneInfo
 
-        today = now.astimezone(ZoneInfo(c.timezone)).date() if c.timezone else now.date()
+        today = (
+            now.astimezone(ZoneInfo(c.timezone)).date() if c.timezone else now.date()
+        )
     except Exception:  # noqa: BLE001
         today = now.date()
     days = c.birthday_in(today)

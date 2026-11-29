@@ -43,9 +43,12 @@ def test_a_wish_and_a_friction_are_kept_and_closed(companion):
     a = wishes.add(companion, "wish", "a window seat somewhere with a view", NOW)
     b = wishes.add(companion, "friction", "the kettle takes forever", NOW)
     assert a["written"] and b["written"]
-    assert wishes.add(companion, "wish", "A window seat somewhere with a view", NOW)[
-        "already"
-    ] == a["entry"]["id"]
+    assert (
+        wishes.add(companion, "wish", "A window seat somewhere with a view", NOW)[
+            "already"
+        ]
+        == a["entry"]["id"]
+    )
     wishes.close(companion, b["entry"]["id"], "done", "new kettle", NOW)
     assert [r["id"] for r in wishes.entries(companion)] == [a["entry"]["id"]]
     rows = [json.loads(x) for x in wishes.path_for(companion).read_text().splitlines()]
@@ -90,5 +93,3 @@ def test_the_invitation_stops_once_a_handful_are_set(companion):
 def test_a_broken_invitation_costs_only_its_line(companion, monkeypatch):
     monkeypatch.setattr(story, "backstory_invitation", lambda *a, **k: 1 / 0)
     assert "[Local time:" in preread.preread(companion, NOW, job="window")
-
-

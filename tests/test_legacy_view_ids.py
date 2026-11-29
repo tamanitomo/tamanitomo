@@ -27,7 +27,9 @@ def test_legacy_preferences_are_not_offered_as_perspective_ids(tmp_path):
                 "subject": "kites",
                 "text": "I like kites in a cold wind.",
                 "valence": "like",
-                "recorded_at": dt.datetime(2026, 9, 1, tzinfo=dt.timezone.utc).isoformat(),
+                "recorded_at": dt.datetime(
+                    2026, 9, 1, tzinfo=dt.timezone.utc
+                ).isoformat(),
             }
         )
         + "\n",

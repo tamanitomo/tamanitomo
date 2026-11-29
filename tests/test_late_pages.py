@@ -80,7 +80,9 @@ def test_late_pages_bounded_per_run_and_quiet_when_none(companion):
     out = life.late_pages(companion, "2026-11-29")
     assert len(out["late"]) == life.LATE_PER_RUN and out["more"] == 1
     lived(companion, "2026-11-10")  # 19 days back: past the fortnight
-    assert "2026-11-10" not in [x["day"] for x in life.late_pages(companion, "2026-11-29")["late"]]
+    assert "2026-11-10" not in [
+        x["day"] for x in life.late_pages(companion, "2026-11-29")["late"]
+    ]
     empty = life.late_pages(companion, "2026-12-30")
     assert empty["late"] == [] and "No late pages" in empty["rule"]
 
@@ -99,6 +101,8 @@ def test_templates_name_the_new_commands_and_they_resolve(companion):
         assert key in mapping
     daily = (ROOT / "kit/templates/cron/daily.md.tmpl").read_text()
     assert "late-pages" in daily and "{{WISHES_CMD}}" in daily
-    assert "{{WISHES_CMD}}" in (ROOT / "kit/templates/cron/autonomy.md.tmpl").read_text()
+    assert (
+        "{{WISHES_CMD}}" in (ROOT / "kit/templates/cron/autonomy.md.tmpl").read_text()
+    )
     weekly = (ROOT / "kit/templates/cron/weekly.md.tmpl").read_text()
     assert "{{CANON_CMD}}" in weekly and "cover both weeks" in weekly

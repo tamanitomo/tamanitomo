@@ -681,7 +681,10 @@ def cancelled(root, day, salt=""):
         for p in people:
             if not re.search(r"\b" + re.escape(p["name"].casefold()) + r"\b", text):
                 continue
-            if _unit(salt, p["id"], day.isoformat(), x.get("id"), "cancel") < CANCEL_ODDS:
+            if (
+                _unit(salt, p["id"], day.isoformat(), x.get("id"), "cancel")
+                < CANCEL_ODDS
+            ):
                 out.append({"id": p["id"], "name": p["name"], "plan": x})
     return out
 

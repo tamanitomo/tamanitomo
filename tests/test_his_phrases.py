@@ -91,7 +91,9 @@ def test_the_line_and_its_guard(companion, monkeypatch):
 def test_the_checkin_preread_carries_it(companion, monkeypatch):
     import companion_thread
 
-    monkeypatch.setattr(companion_thread, "since", lambda c, a, n=None, limit=200: THREAD)
+    monkeypatch.setattr(
+        companion_thread, "since", lambda c, a, n=None, limit=200: THREAD
+    )
     text = checkin.preread(companion, NOW)
     assert '"goblin fuel"' in text
     monkeypatch.setattr(notes, "phrases_line", lambda *a, **k: 1 / 0)

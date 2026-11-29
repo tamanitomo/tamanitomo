@@ -124,11 +124,11 @@ def scene(activity, started, **state):
 
 
 def test_sessions_at_the_owner_rates_and_stable_within_a_session(companion):
-    starts = [
-        (NOW + dt.timedelta(minutes=37 * i)).isoformat() for i in range(400)
-    ]
+    starts = [(NOW + dt.timedelta(minutes=37 * i)).isoformat() for i in range(400)]
     rolls = [grain.session(companion, scene("sketching ducks", s)) for s in starts]
-    share = lambda o: sum(1 for r in rolls if r["outcome"] == o) / len(rolls)  # noqa: E731
+    share = lambda o: sum(1 for r in rolls if r["outcome"] == o) / len(
+        rolls
+    )  # noqa: E731
     assert abs(share("comically badly") - 0.15) < 0.05
     assert abs(share("unusually well") - 0.20) < 0.05
     assert abs(share("ordinary") - 0.55) < 0.06
@@ -142,10 +142,13 @@ def test_upkeep_has_no_session_and_people_make_it_social(companion):
     assert grain.session(companion, scene("folding laundry", t)) is None
     assert grain.session(companion, scene("tea on the sofa", t)) is None
     assert grain.session(companion, scene("sketching", t, asleep=True)) is None
-    assert grain.session(companion, scene("tea", t, **{"with": ["robin-friend"]}))[
-        "kind"
-    ] == "social"
-    assert grain.session(companion, scene("chess club at the hall", t))["kind"] == "social"
+    assert (
+        grain.session(companion, scene("tea", t, **{"with": ["robin-friend"]}))["kind"]
+        == "social"
+    )
+    assert (
+        grain.session(companion, scene("chess club at the hall", t))["kind"] == "social"
+    )
 
 
 def test_the_lines_are_facts_with_nothing_after_them():

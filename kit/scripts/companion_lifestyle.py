@@ -41,6 +41,8 @@ def day_wear(item):
         for k in ("id", "description")
     )
     return not NOT_DAYWEAR.search(text)
+
+
 GUIDANCE = """EVERYDAY LIFE: Follow the routine anchors, including meals, getting ready, interests,
 exercise, errands and time outside. Choose specific places and enjoyable activities that fit your
 personality. These are your own outings: never real bookings, and never claims about the human. Carry an
@@ -529,8 +531,10 @@ def _weather_now(c, now):
     checked = dt.datetime.fromisoformat(str(meta["checked_at"]))
     if checked.tzinfo is None:
         checked = checked.replace(tzinfo=dt.timezone.utc)
-    if not dt.timedelta(minutes=-5) <= now - checked <= dt.timedelta(
-        hours=WEATHER_FRESH_HOURS
+    if (
+        not dt.timedelta(minutes=-5)
+        <= now - checked
+        <= dt.timedelta(hours=WEATHER_FRESH_HOURS)
     ):
         return None
     text = (folder / "weather.md").read_text(encoding="utf-8")

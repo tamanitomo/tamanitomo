@@ -270,7 +270,9 @@ def his_phrases(c, now=None, rows=None):
                 if any(t in PET_NAMES or t in MACHINE_WORDS for t in gram):
                     continue
                 content = [
-                    t for t in gram if t not in BASE_STOP and t not in FILLER and len(t) > 2
+                    t
+                    for t in gram
+                    if t not in BASE_STOP and t not in FILLER and len(t) > 2
                 ]
                 if len(content) < 2 and not (
                     n >= 3 and any(len(t) >= 5 for t in content)
@@ -282,7 +284,10 @@ def his_phrases(c, now=None, rows=None):
         [str(r.get("text") or "") for r in moments(c, status=None)]
         + [str(r.get("instruction") or "") for r in standing(c, status=None)]
     ).casefold()
-    names = {str(getattr(c, "agent", "")).casefold(), str(getattr(c, "human", "")).casefold()}
+    names = {
+        str(getattr(c, "agent", "")).casefold(),
+        str(getattr(c, "human", "")).casefold(),
+    }
     found = []
     for phrase, seen in days.items():
         if len(seen) < 2 or (today - max(seen)).days > PHRASE_FRESH_DAYS:

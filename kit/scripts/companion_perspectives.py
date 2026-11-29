@@ -996,9 +996,7 @@ def render_current(c, query="", budget=2400, now=None, limit=8):
                 "any command: a new view on it is a new perspective"
             )
         else:
-            tag = (
-                f"perspective={item['perspective_id']} revision={item['revision_id']}; {marker}"
-            )
+            tag = f"perspective={item['perspective_id']} revision={item['revision_id']}; {marker}"
         lines.append(f"- {item['subject']} [{tag}]: {item['position']} — {reasons}")
     if selected.get("omitted"):
         lines.append(
